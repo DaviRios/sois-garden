@@ -54,6 +54,7 @@ body {
   line-height: 1.6;
   color: var(--ink);
   background: var(--cream);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -178,12 +179,7 @@ select {
   transition:
     background-color 0.3s var(--ease-out),
     color 0.3s var(--ease-out),
-    border-color 0.3s var(--ease-out),
-    transform 0.3s var(--ease-out);
-}
-
-.btn:hover {
-  transform: translateY(-2px);
+    border-color 0.3s var(--ease-out);
 }
 
 .btn-primary {
@@ -288,8 +284,34 @@ html.motion-ok [data-reveal] {
   transform: translateY(32px);
 }
 
-html.motion-ok [data-reveal='fade'] {
-  transform: none;
+/* Revelação por máscara: a figura abre a partir do centro. */
+html.motion-ok [data-mask] {
+  clip-path: inset(12% 8% 12% 8% round 28px);
+}
+
+/* Títulos divididos em palavras para a entrada tipográfica. */
+.split-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.split-word > span {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* Zoom sutil nas ilustrações ao passar o mouse. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card > svg {
+    transition: transform 0.9s var(--ease-out);
+  }
+
+  .card:hover > svg {
+    transform: scale(1.015);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

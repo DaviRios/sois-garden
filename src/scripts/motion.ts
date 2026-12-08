@@ -169,7 +169,7 @@ function reveals(): void {
     gsap.to(batch, { opacity: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08, overwrite: true });
   ScrollTrigger.batch('[data-reveal]', {
     start: 'top 88%',
-    once: true,
+    // Sem "once": combinado com onLeave ele quebra o refresh quando a página abre já rolada.
     onEnter: show,
     // Se a página abrir já rolada (recarga, link direto), o que ficou acima aparece ao voltar.
     onEnterBack: show,
@@ -196,11 +196,11 @@ function mapPins(): void {
   const map = document.querySelector('[data-map-svg]');
   if (!map) return;
   gsap.from(map.querySelectorAll('.pin-drop'), {
-    y: -40,
+    y: -28,
     opacity: 0,
-    duration: 0.9,
-    ease: 'bounce.out',
-    stagger: 0.08,
+    duration: 1.1,
+    ease: 'expo.out',
+    stagger: 0.07,
     scrollTrigger: { trigger: map, start: 'top 75%', once: true },
   });
 }
@@ -213,6 +213,99 @@ function contactVine(): void {
   });
   tl.fromTo(vine.querySelector('.vine-path'), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, ease: 'none' })
     .from(vine.querySelectorAll('.vine-leaf'), { scale: 0, transformOrigin: '0px 0px', stagger: 0.12, ease: 'back.out(2)' }, 0.1);
+}
+
+/** Quebra um título em palavras mascaradas. Devolve a função que restaura o HTML original. */
+function splitWords(el: HTMLElement): Cleanup {
+  const original = el.innerHTML;
+  const label = el.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const walk = (node: Node): Node[] => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return (node.textContent ?? '').split(/(\s+)/).map((part) => {
+        if (!part.trim()) return document.createTextNode(part);
+        const outer = document.createElement('span');
+        outer.className = 'split-word';
+        const inner = document.createElement('span');
+        inner.textContent = part;
+        outer.append(inner);
+        return outer;
+      });
+    }
+    if (node instanceof HTMLElement) {
+      const clone = node.cloneNode(false) as HTMLElement;
+      Array.from(node.childNodes).flatMap(walk).forEach((n) => clone.append(n));
+      return [clone];
+    }
+    return [node.cloneNode(true)];
+  };
+  const nodes = Array.from(el.childNodes).flatMap(walk);
+  el.replaceChildren(...nodes);
+  el.setAttribute('aria-label', label);
+  return () => {
+    el.innerHTML = original;
+    el.removeAttribute('aria-label');
+  };
+}
+
+/** Títulos de seção entram palavra por palavra, de baixo para cima. */
+function splitHeadings(): Cleanup {
+  const restores: Cleanup[] = [];
+  document.querySelectorAll<HTMLElement>('h2[data-reveal]').forEach((h2) => {
+    h2.removeAttribute('data-reveal');
+    restores.push(splitWords(h2), () => h2.setAttribute('data-reveal', ''));
+    gsap.from(h2.querySelectorAll('.split-word > span'), {
+      yPercent: 110,
+      rotate: 3,
+      duration: 1.1,
+      ease: 'expo.out',
+      stagger: 0.045,
+      scrollTrigger: { trigger: h2, start: 'top 88%', once: true },
+    });
+  });
+  return () => restores.reverse().forEach((fn) => fn());
+}
+
+/** Figuras abrem por máscara (clip-path) com leve zoom de dentro para fora. */
+function maskReveals(): void {
+  document.querySelectorAll<HTMLElement>('[data-mask]').forEach((figure) => {
+    const inner = figure.querySelector(':scope > svg, :scope > .viewport, :scope .viewport');
+    const tl = gsap.timeline({ scrollTrigger: { trigger: figure, start: 'top 82%', once: true } });
+    tl.fromTo(
+      figure,
+      { clipPath: 'inset(12% 8% 12% 8% round 28px)' },
+      { clipPath: 'inset(0% 0% 0% 0% round 20px)', duration: 1.4, ease: 'expo.inOut' },
+    )
+      // "none" inline (e não clearProps), senão a regra CSS do estado inicial voltaria a valer.
+      .set(figure, { clipPath: 'none' });
+    if (inner) tl.from(inner, { scale: 1.12, duration: 1.6, ease: 'expo.out', clearProps: 'transform' }, 0);
+  });
+}
+
+/** Botões de chamada "magnéticos": seguem levemente o ponteiro (só com mouse). */
+function magneticButtons(): Cleanup {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return () => {};
+  const offs: Cleanup[] = [];
+  document.querySelectorAll<HTMLElement>('.btn-primary, .btn-sand').forEach((btn) => {
+    const xTo = gsap.quickTo(btn, 'x', { duration: 0.5, ease: 'power3.out' });
+    const yTo = gsap.quickTo(btn, 'y', { duration: 0.5, ease: 'power3.out' });
+    const move = (e: PointerEvent) => {
+      const r = btn.getBoundingClientRect();
+      xTo((e.clientX - (r.left + r.width / 2)) * 0.28);
+      yTo((e.clientY - (r.top + r.height / 2)) * 0.35);
+    };
+    const leave = () => {
+      xTo(0);
+      yTo(0);
+    };
+    btn.addEventListener('pointermove', move);
+    btn.addEventListener('pointerleave', leave);
+    offs.push(() => {
+      btn.removeEventListener('pointermove', move);
+      btn.removeEventListener('pointerleave', leave);
+      gsap.set(btn, { clearProps: 'x,y' });
+    });
+  });
+  return () => offs.forEach((fn) => fn());
 }
 
 export function getLenis(): Lenis | null {
@@ -232,7 +325,7 @@ export function initMotion(): Cleanup {
 
       if (!motion) {
         // Sem animação de rolagem: só os estados dos capítulos, que não dependem de movimento.
-        gsap.set('[data-reveal]', { clearProps: 'all' });
+        gsap.set('[data-reveal], [data-mask]', { clearProps: 'all' });
         storyTriggers(false);
         return;
       }
@@ -243,7 +336,10 @@ export function initMotion(): Cleanup {
       gsap.ticker.add(raf);
       gsap.ticker.lagSmoothing(0);
 
+      const restoreHeadings = splitHeadings();
+      const unbindMagnetic = magneticButtons();
       heroIntro();
+      maskReveals();
       reveals();
       countUp();
       storyTriggers(true);
@@ -252,6 +348,8 @@ export function initMotion(): Cleanup {
       contactVine();
 
       return () => {
+        unbindMagnetic();
+        restoreHeadings();
         gsap.ticker.remove(raf);
         lenis?.destroy();
         lenis = null;

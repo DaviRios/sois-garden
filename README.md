@@ -26,6 +26,7 @@ Landing page do **Soi's Garden**, um empreendimento residencial **fictício** no
 ## Animação e acessibilidade
 
 - GSAP + ScrollTrigger para as animações de rolagem e Lenis para a rolagem suave.
+- Entrada do herói em camadas, títulos de seção que entram palavra por palavra, figuras reveladas por máscara (`clip-path`), parallax em camadas na varanda, botões de chamada magnéticos (só com mouse) e um ramo que cresce no cabeçalho como barra de progresso, no lugar das pegadas de patinhas do briefing original.
 - Sem sequestro de rolagem: nada é fixado com `pin`, os trechos "grudados" usam `position: sticky`, a roda do mouse não dá zoom na maquete e o arraste vertical no celular continua rolando a página.
 - O botão "Agendar visita" fica sempre visível no cabeçalho.
 - `prefers-reduced-motion`: sem Lenis, sem parallax e sem animações de entrada; o conteúdo aparece completo. A maquete não gira sozinha.

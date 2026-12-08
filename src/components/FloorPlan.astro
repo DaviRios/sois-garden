@@ -55,7 +55,7 @@ const fills: Record<string, string> = {
             hidden={i !== 0}
             data-plan-panel={t.id}
           >
-            <figure class="plan-figure card" data-reveal>
+            <figure class="plan-figure card" data-mask>
               <svg viewBox={`0 0 ${w} ${h}`} class="plan-svg" aria-hidden="true">
                 <g transform={`translate(${PAD} ${PAD})`}>
                   <rect x="-6" y="-6" width={t.width * S + 12} height={t.depth * S + 12} fill="#25332d" rx="4" />
