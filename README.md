@@ -7,10 +7,11 @@ Landing page do **Soi's Garden**, um empreendimento residencial **fictício** no
 - **Herói** com foto em tela cheia, entrada por máscara, título animado e contadores.
 - **Storytelling com rolagem**: quatro capítulos (semente, raiz, folha, flor), cada um com uma foto que abre por máscara, e um ramo que cresce com a leitura.
 - **Prédio em 3D** (Three.js): maquete da torre com materiais realistas (vidro com reflexo, concreto, madeira, guarda-corpo de vidro), varandas jardim, rooftop e as 40 árvores preservadas. Gira com o mouse, com o toque horizontal ou com as setas do teclado.
-- **Estudo solar**: um controle de horário e de estação move o sol de verdade (latitude do bairro fictício). A luz e as sombras da maquete, o céu da varanda e a mancha de sol na sala mudam juntos. Há os botões "Agora" e "Animar o dia".
+- **Estudo solar**: um controle de horário e de estação move o sol de verdade (latitude do bairro fictício). Um disco de sol e um feixe de luz mostram de onde vem a luz; a luz e as sombras da maquete, com contraste alto, o céu da varanda e a mancha de sol na sala mudam juntos. Há os botões "Agora" e "Animar o dia".
 - **Plantas** das duas tipologias, com abas acessíveis e cômodos destacados ao passar o mouse ou o foco.
 - **Vista da varanda** e **vista do interior** em fotos, com a luz ligada ao estudo solar (céu, hora dourada, noite e luminária), parallax e pontos clicáveis nos acabamentos.
 - **Passeio virtual em primeira pessoa** (Three.js): ande pelo decorado do Garden Duo (sala, cozinha, varanda, suíte e banheiro) arrastando para olhar, tocando no piso para andar, com W A S D ou setas, ou com os botões na tela. Há colisão com paredes e móveis, atalhos para cada cômodo e tela cheia. A vista pelas janelas é uma foto real do parque, o céu e o sol que entra seguem o estudo solar, e à noite as luminárias acendem.
+  Móveis, vasos, luminárias e quadro são modelos 3D reais, e pisos, paredes, tecidos e bancadas usam texturas fotográficas, todos da [Poly Haven](https://polyhaven.com) (licença CC0), servidos pelo próprio site em `public/tour`. Há oclusão de ambiente e sombras suaves nas telas maiores.
 - **Decoração**: três estilos prontos (Natural, Urbano e Tropical) e trocas de piso, cor das paredes e tecidos, aplicadas na hora no passeio.
 - **Mapa do bairro** com mercado, farmácia, hospital, conveniência, shopping e parques, filtros por categoria e tempo de caminhada.
 - **Formulário de interesse** com validação e máscara de telefone (demonstração: nada é enviado).

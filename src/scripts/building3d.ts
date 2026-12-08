@@ -72,6 +72,10 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
     disposables.push(g);
     return g;
   };
+  const keep = <T extends { dispose: () => void }>(o: T): T => {
+    disposables.push(o);
+    return o;
+  };
   const add = (mesh: THREE.Mesh, cast = true, receive = true) => {
     mesh.castShadow = cast;
     mesh.receiveShadow = receive;
@@ -288,6 +292,48 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
   sun.target.position.set(0, 8, 0);
   scene.add(sun, sun.target);
 
+  // Disco do sol com halo e um raio tracejado até a torre: mostra de onde vem a luz.
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = glowCanvas.height = 128;
+  const gctx = glowCanvas.getContext('2d');
+  if (gctx) {
+    const g = gctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,250,235,1)');
+    g.addColorStop(0.18, 'rgba(255,236,190,0.95)');
+    g.addColorStop(0.4, 'rgba(255,214,150,0.35)');
+    g.addColorStop(1, 'rgba(255,214,150,0)');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, 128, 128);
+  }
+  const glowTex = keep(new THREE.CanvasTexture(glowCanvas));
+  glowTex.colorSpace = THREE.SRGBColorSpace;
+  const sunSprite = new THREE.Sprite(
+    keep(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, fog: false, toneMapped: false })),
+  );
+  sunSprite.scale.setScalar(26);
+  scene.add(sunSprite);
+  // Raio de luz: um feixe fino que sai do sol e termina numa seta sobre a torre.
+  const rayMat = keep(
+    new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0.75, depthWrite: false, fog: false, toneMapped: false }),
+  );
+  const ray = new THREE.Group();
+  const beam = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.18, 0.18, 1, 10, 1, true)), rayMat);
+  const head = new THREE.Mesh(geo(new THREE.ConeGeometry(0.9, 2.4, 16)), rayMat);
+  ray.add(beam, head);
+  scene.add(ray);
+  const rayEnd = new THREE.Vector3(0, 23, 0);
+  const placeRay = (from: THREE.Vector3) => {
+    const dir = rayEnd.clone().sub(from);
+    const len = dir.length();
+    dir.normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    beam.quaternion.copy(q);
+    head.quaternion.copy(q);
+    beam.scale.set(1, len - 2.4, 1);
+    beam.position.copy(from).addScaledVector(dir, (len - 2.4) / 2);
+    head.position.copy(rayEnd).addScaledVector(dir, -1.2);
+  };
+
   // Controles: girar sem zoom pela roda, para não sequestrar a rolagem da página.
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 11, 0);
@@ -327,11 +373,20 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
   const unsubscribe = onSun(({ position, intensity, night, sky }) => {
     const [x, y, z] = sunVector(position, 80);
     sun.position.set(x, Math.max(y, 2), z);
+    const [sx, sy, sz] = sunVector(position, 120);
+    sunSprite.position.set(sx, sy, sz);
+    const above = position.altitude > -2;
+    sunSprite.visible = ray.visible = above;
+    sunSprite.material.opacity = Math.min(1, Math.max(0, (position.altitude + 2) / 6));
+    const [rx, ry, rz] = sunVector(position, 46);
+    placeRay(new THREE.Vector3(rx, Math.max(ry, 1) + 23, rz));
     // Luz direta cresce rápido depois do nascer; a luz ambiente nunca apaga de todo.
     const day = Math.min(1, Math.sqrt(intensity));
-    sun.intensity = day * 3.2;
+    // Contraste alto: sol forte e ambiente baixo, para a direção da luz e as sombras ficarem evidentes.
+    sun.intensity = day * 6;
     sun.color.set(mixHex('#f0a466', '#fff4e5', Math.min(1, Math.max(0, position.altitude / 30))));
-    hemi.intensity = 0.55 + day * 0.9;
+    hemi.intensity = 0.22 + day * 0.18;
+    scene.environmentIntensity = 0.1 + day * 0.1;
     hemi.color.set(mixHex('#6f8aa0', '#e6efe8', day));
     hemi.groundColor.set(mixHex('#2c3a34', '#6d8a76', day));
     lit.emissiveIntensity = night * 1.6;

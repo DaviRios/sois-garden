@@ -96,8 +96,7 @@ export type FurnitureType =
   | 'bed'
   | 'nightstand'
   | 'wardrobe'
-  | 'outdoorChair'
-  | 'sideTable'
+  | 'outdoorSet'
   | 'planter'
   | 'vanity'
   | 'shower'
@@ -151,7 +150,7 @@ export const FURNITURE: Furniture[] = [
   f('poltrona', 'armchair', 5.1, 4.4, 0.75, 0.75, 270),
   f('luminaria', 'floorLamp', 5.55, 6.15, 0.3, 0.3),
   f('pendente-estar', 'pendant', 4.3, 4.6, 0.4, 0.4, 0, false),
-  f('quadro', 'art', 0.02, 5.0, 0.04, 1.2, 90, false),
+  f('quadro', 'art', 0.07, 5.0, 0.04, 1.2, 90, false),
   // Plantas (as decorações mostram mais ou menos delas, nesta ordem)
   f('planta-1', 'plant', 5.5, 2.3, 0.4, 0.4),
   f('planta-2', 'plant', 0.25, 2.3, 0.4, 0.4),
@@ -159,8 +158,7 @@ export const FURNITURE: Furniture[] = [
   f('planta-4', 'plant', 3.0, 7.45, 0.4, 0.4),
   f('planta-5', 'plant', 5.5, 7.4, 0.4, 0.4),
   // Varanda
-  f('cadeira-varanda-1', 'outdoorChair', 0.6, 0.6, 0.7, 0.7, 90),
-  f('mesinha-varanda', 'sideTable', 1.5, 0.75, 0.45, 0.45),
+  f('conjunto-varanda', 'outdoorSet', 0.35, 0.55, 1.85, 0.8),
   f('floreira', 'planter', 3.0, 0.08, 2.9, 0.45),
   // Suíte
   f('cama', 'bed', 7.9, 3.6, 2.1, 1.9, 270),

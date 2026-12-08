@@ -2,6 +2,12 @@ import gsap from 'gsap';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import type { Option, ResolvedDecor } from '../lib/decor';
 import { PHOTOS, photoUrl } from '../lib/photos';
 import { mixHex, sunVector } from '../lib/sun';
@@ -26,6 +32,34 @@ const DEG = Math.PI / 180;
 const WALK_SPEED = 1.4; // m/s
 const TURN_SPEED = 80; // graus/s
 const WALL_T = 0.12;
+/** Modelos e texturas reais (Poly Haven, CC0), servidos pelo próprio site. */
+const ASSETS = '/tour/';
+/** Texturas de piso de cada opção de decoração. */
+const FLOOR_SETS: Record<string, string> = {
+  carvalho: 'plank_flooring_02',
+  cumaru: 'dark_wooden_planks',
+  cimento: 'hangar_concrete_floor',
+};
+
+interface ModelSpec {
+  file: string;
+  /** Altura final em metros (escala uniforme); sem ela, usa o tamanho real do modelo. */
+  height?: number;
+  /** Encostar o topo no teto (luminárias pendentes). */
+  hang?: boolean;
+  /** Giro extra, em graus, para alinhar a frente do modelo. */
+  turn?: number;
+  x?: number;
+  y?: number;
+  z?: number;
+}
+
+/** Escala as coordenadas de textura para que 1 unidade = `size` metros. */
+function scaleUv(geo: THREE.BufferGeometry, sx: number, sy: number): void {
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy);
+  uv.needsUpdate = true;
+}
 
 /** Gerador determinístico para texturas e variações. */
 function seeded(seed: number): () => number {
@@ -85,29 +119,6 @@ function drawFloor(canvas: HTMLCanvasElement, option: Option): void {
   }
 }
 
-function drawTiles(canvas: HTMLCanvasElement, color: string, grout: string): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const n = 4;
-  const s = canvas.width / n;
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      ctx.fillStyle = shade(color, ((i * 7 + j * 3) % 5) * 0.01);
-      ctx.fillRect(i * s, j * s, s, s);
-    }
-  }
-  ctx.strokeStyle = grout;
-  ctx.lineWidth = 3;
-  for (let i = 0; i <= n; i++) {
-    ctx.beginPath();
-    ctx.moveTo(i * s, 0);
-    ctx.lineTo(i * s, canvas.height);
-    ctx.moveTo(0, i * s);
-    ctx.lineTo(canvas.width, i * s);
-    ctx.stroke();
-  }
-}
-
 /** Quadro abstrato gerado com as cores da decoração. */
 function drawArt(canvas: HTMLCanvasElement, decor: ResolvedDecor): void {
   const ctx = canvas.getContext('2d');
@@ -140,6 +151,7 @@ interface Mats {
   accent: THREE.MeshStandardMaterial;
   white: THREE.MeshStandardMaterial;
   stone: THREE.MeshStandardMaterial;
+  linen: THREE.MeshStandardMaterial;
   leaf: THREE.MeshStandardMaterial;
   leafDark: THREE.MeshStandardMaterial;
   pot: THREE.MeshStandardMaterial;
@@ -194,7 +206,22 @@ export function mountTour(root: HTMLElement): Cleanup {
   const std = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) =>
     track(new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra }));
 
-  // Texturas de canvas (piso, azulejo, quadro).
+  const texLoader = new THREE.TextureLoader();
+  const texCache = new Map<string, THREE.Texture>();
+  const tex = (name: string, color = false, repeat = 1) => {
+    const key = `${name}:${repeat}`;
+    const hit = texCache.get(key);
+    if (hit) return hit;
+    const t = track(texLoader.load(`${ASSETS}textures/${name}.webp`));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat, repeat);
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    if (color) t.colorSpace = THREE.SRGBColorSpace;
+    texCache.set(key, t);
+    return t;
+  };
+
+  // Texturas de canvas (piso provisório e quadro).
   const makeCanvasTexture = (size: number, repeat: [number, number]) => {
     const c = document.createElement('canvas');
     c.width = c.height = size;
@@ -205,28 +232,32 @@ export function mountTour(root: HTMLElement): Cleanup {
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     return { canvas: c, tex };
   };
-  const floorTex = makeCanvasTexture(1024, [3, 3]);
-  const deckTex = makeCanvasTexture(512, [4, 2]);
-  const tileTex = makeCanvasTexture(256, [3, 3]);
+  const floorTex = makeCanvasTexture(1024, [1, 1]);
   const artTex = makeCanvasTexture(512, [1, 1]);
-  drawFloor(deckTex.canvas, { id: 'deck', label: 'Deck', color: '#8d6a4c' });
-  deckTex.tex.needsUpdate = true;
-  drawTiles(tileTex.canvas, '#e9e6e0', '#c9c4ba');
-  tileTex.tex.needsUpdate = true;
 
   const m: Mats = {
     floor: std('#ffffff', { map: floorTex.tex, roughness: 0.55 }),
-    deck: std('#ffffff', { map: deckTex.tex, roughness: 0.85 }),
-    tile: std('#ffffff', { map: tileTex.tex, roughness: 0.3 }),
-    wall: std('#f1ede4', { roughness: 0.92 }),
+    deck: std('#ffffff', {
+      map: tex('brown_planks_05_diffuse', true),
+      normalMap: tex('brown_planks_05_nor_gl'),
+      roughness: 0.8,
+    }),
+    tile: std('#ffffff', {
+      map: tex('long_white_tiles_diffuse', true),
+      normalMap: tex('long_white_tiles_nor_gl'),
+      roughnessMap: tex('long_white_tiles_rough'),
+      roughness: 1,
+    }),
+    wall: std('#f1ede4', { roughness: 0.92, normalMap: tex('plastered_wall_nor_gl'), normalScale: new THREE.Vector2(0.35, 0.35) }),
     ceiling: std('#f7f5f0', { roughness: 0.95 }),
-    fabric: std('#d9d0c1', { roughness: 0.95 }),
-    wood: std('#c9a27c', { roughness: 0.6 }),
+    fabric: std('#d9d0c1', { roughness: 0.95, normalMap: tex('rough_linen_nor_gl', false, 3) }),
+    wood: std('#e0c2a0', { roughness: 0.55, map: tex('ash_veneer_diffuse', true) }),
     metal: std('#2b2b2b', { roughness: 0.35, metalness: 0.7 }),
-    rug: std('#e8e0d0', { roughness: 1 }),
+    rug: std('#e8e0d0', { roughness: 1, normalMap: tex('poly_wool_herringbone_nor_gl', false, 4) }),
     accent: std('#92b5a0', { roughness: 0.7 }),
     white: std('#f4f2ee', { roughness: 0.4 }),
-    stone: std('#e7e3dc', { roughness: 0.25 }),
+    linen: std('#f3f0ea', { roughness: 0.95, normalMap: tex('rough_linen_nor_gl', false, 3) }),
+    stone: std('#ffffff', { map: tex('marble_01_diffuse', true), roughnessMap: tex('marble_01_rough'), roughness: 0.6 }),
     leaf: std('#3f6b45', { roughness: 0.75, side: THREE.DoubleSide }),
     leafDark: std('#2c5134', { roughness: 0.75, side: THREE.DoubleSide }),
     pot: std('#b8663f', { roughness: 0.85 }),
@@ -266,6 +297,8 @@ export function mountTour(root: HTMLElement): Cleanup {
   for (const z of ZONES) {
     const mat = z.floor === 'deck' ? m.deck : z.floor === 'tile' ? m.tile : m.floor;
     const plane = track(new THREE.PlaneGeometry(z.w, z.d));
+    const tile = z.floor === 'tile' ? 1.2 : 2.2; // metros cobertos por uma repetição da textura
+    scaleUv(plane, z.w / tile, z.d / tile);
     const floor = new THREE.Mesh(plane, mat);
     floor.rotation.x = -Math.PI / 2;
     // O banheiro fica um milímetro acima para não brigar com o piso da suíte.
@@ -299,7 +332,9 @@ export function mountTour(root: HTMLElement): Cleanup {
     group.position.set(cx, 0, cz);
     group.rotation.y = -angle;
     if (w.kind === 'wall') {
-      group.add(mesh(geoBox(len + WALL_T, CEILING, WALL_T), m.wall, 0, CEILING / 2, 0));
+      const wallGeo = geoBox(len + WALL_T, CEILING, WALL_T);
+      scaleUv(wallGeo, (len + WALL_T) / 2, CEILING / 2);
+      group.add(mesh(wallGeo, m.wall, 0, CEILING / 2, 0));
       // Rodapé
       group.add(mesh(geoBox(len + WALL_T + 0.02, 0.08, WALL_T + 0.02), m.white, 0, 0.04, 0, false));
     } else if (w.kind === 'glass') {
@@ -368,8 +403,8 @@ export function mountTour(root: HTMLElement): Cleanup {
   const fctx = fadeCanvas.getContext('2d');
   if (fctx) {
     const g = fctx.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0.45, '#000');
-    g.addColorStop(0.535, '#fff');
+    g.addColorStop(0.49, '#000');
+    g.addColorStop(0.545, '#fff');
     fctx.fillStyle = g;
     fctx.fillRect(0, 0, 4, 256);
   }
@@ -394,6 +429,89 @@ export function mountTour(root: HTMLElement): Cleanup {
   // ---------- Móveis ----------
   const lampLights: THREE.PointLight[] = [];
   const plantGroups: THREE.Group[] = [];
+
+  // Modelos reais (Poly Haven, CC0). Até carregarem, fica a versão simplificada.
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+  const modelCache = new Map<string, Promise<THREE.Object3D>>();
+  const loadedScenes: THREE.Object3D[] = [];
+  let disposed = false;
+  const loadModel = (file: string) => {
+    let hit = modelCache.get(file);
+    if (!hit) {
+      hit = gltfLoader.loadAsync(`${ASSETS}${file}.glb`).then((gltf) => {
+        gltf.scene.traverse((o) => {
+          const me = o as THREE.Mesh;
+          if (!me.isMesh) return;
+          me.castShadow = true;
+          me.receiveShadow = true;
+          // Vidro com transmissão sai preto sem o passe de transmissão: vira vidro transparente simples.
+          const mat = me.material as THREE.MeshPhysicalMaterial;
+          if (mat.transmission > 0 || (mat.transparent && /glass/i.test(mat.name))) {
+            mat.transmission = 0;
+            mat.transparent = true;
+            mat.opacity = 0.12;
+            mat.depthWrite = false;
+            me.castShadow = false;
+          }
+        });
+        loadedScenes.push(gltf.scene);
+        return gltf.scene;
+      });
+      modelCache.set(file, hit);
+    }
+    return hit;
+  };
+
+  // Vidro das luminárias pendentes: acende à noite com a cor da decoração.
+  const glowMats = new Set<THREE.MeshStandardMaterial>();
+  const glow = { color: '#ffd6a0', intensity: 0 };
+  const applyGlow = () =>
+    glowMats.forEach((mat) => {
+      mat.emissive.set(glow.color);
+      mat.emissiveIntensity = glow.intensity;
+    });
+
+  const MODEL_FRONT = 0; // giro para a frente do modelo apontar para -Z local
+  const placeModel = (g: THREE.Group, spec: ModelSpec, src: THREE.Object3D) => {
+    const inst = src.clone(true);
+    const wrap = new THREE.Group();
+    wrap.add(inst);
+    inst.rotation.y = ((spec.turn ?? 0) + MODEL_FRONT) * DEG;
+    const box = new THREE.Box3();
+    wrap.updateMatrixWorld(true);
+    box.setFromObject(wrap);
+    const size = box.getSize(new THREE.Vector3());
+    const k = spec.height ? spec.height / size.y : 1;
+    inst.scale.setScalar(k);
+    wrap.updateMatrixWorld(true);
+    box.setFromObject(wrap);
+    const c = box.getCenter(new THREE.Vector3());
+    inst.position.set(-c.x, spec.hang ? CEILING - box.max.y : -box.min.y, -c.z);
+    wrap.position.set(spec.x ?? 0, spec.y ?? 0, spec.z ?? 0);
+    g.add(wrap);
+    return inst;
+  };
+
+  /** Troca a versão simplificada de um móvel pelos modelos reais (ou soma, com `keep`). */
+  const useModels = (g: THREE.Group, specs: ModelSpec[], keep = false) => {
+    Promise.all(specs.map((sp) => loadModel(sp.file)))
+      .then((scenes) => {
+        if (disposed) return;
+        if (!keep) g.children.filter((c) => !(c as THREE.Light).isLight).forEach((c) => g.remove(c));
+        scenes.forEach((src, i) => {
+          const inst = placeModel(g, specs[i], src);
+          if (specs[i].hang) {
+            inst.traverse((o) => {
+              const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+              if (mat?.color && mat.color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6) glowMats.add(mat);
+            });
+            applyGlow();
+          }
+        });
+      })
+      .catch((error) => console.warn('Modelo 3D não carregou; mantendo a versão simplificada.', error));
+  };
 
   const leafGeo = track(new THREE.SphereGeometry(1, 10, 8));
   const addPlant = (g: THREE.Group, size: number) => {
@@ -450,6 +568,7 @@ export function mountTour(root: HTMLElement): Cleanup {
         break;
       }
       case 'armchair': {
+        useModels(g, [{ file: 'modern_arm_chair_01' }]);
         legs(g, W - 0.1, D - 0.1, 0.14, 0.05, 0.02);
         g.add(mesh(geoRound(W, 0.28, D, 0.05), m.fabric, 0, 0.28, 0));
         g.add(mesh(geoRound(W, 0.5, 0.18, 0.06), m.fabric, 0, 0.62, D / 2 - 0.09));
@@ -471,9 +590,10 @@ export function mountTour(root: HTMLElement): Cleanup {
       case 'diningTable':
         g.add(mesh(geoRound(W, 0.05, D, 0.02), m.wood, 0, 0.75, 0));
         legs(g, W, D, 0.75, 0.08, 0.025);
-        g.add(mesh(geoCyl(0.07, 0.09, 0.22), m.white, 0.2, 0.88, 0));
+        useModels(g, [{ file: 'ceramic_vase_01', height: 0.3, x: 0.3, y: 0.775 }], true);
         break;
       case 'chair':
+        useModels(g, [{ file: 'dining_chair_02' }]);
         g.add(mesh(geoRound(W, 0.05, D, 0.02), m.wood, 0, 0.46, 0));
         g.add(mesh(geoRound(W, 0.38, 0.04, 0.02), m.wood, 0, 0.7, D / 2 - 0.02));
         legs(g, W, D, 0.46, 0.04, 0.014);
@@ -485,12 +605,21 @@ export function mountTour(root: HTMLElement): Cleanup {
         g.add(mesh(geoBox(0.6, 0.02, 0.4), m.metal, -W / 4, 0.9, -0.02, false));
         g.add(mesh(geoBox(W, 0.7, 0.35), m.wood, 0, 1.9, D / 2 - 0.175));
         g.add(mesh(geoBox(W, 0.02, 0.3), m.bulb, 0, 1.54, D / 2 - 0.2, false));
+        // Portas dos armários: frestas e puxadores.
+        for (let x = -W / 2 + 0.6; x < W / 2 - 0.1; x += 0.6) {
+          g.add(mesh(geoBox(0.006, 0.78, 0.004), m.frame, x, 0.44, -D / 2 - 0.002, false));
+          g.add(mesh(geoBox(0.006, 0.66, 0.004), m.frame, x, 1.9, D / 2 - 0.352, false));
+        }
+        for (let x = -W / 2 + 0.3; x < W / 2; x += 0.6) {
+          g.add(mesh(geoBox(0.16, 0.012, 0.02), m.metal, x, 0.78, -D / 2 - 0.01, false));
+        }
         break;
       case 'island':
         g.add(mesh(geoBox(W - 0.1, 0.86, D - 0.15), m.wood, 0, 0.43, 0.05));
         g.add(mesh(geoBox(W, 0.05, D), m.stone, 0, 0.885, 0));
         break;
       case 'stool':
+        useModels(g, [{ file: 'metal_stool_01', height: 0.72 }]);
         g.add(mesh(geoCyl(0.18, 0.18, 0.05), m.wood, 0, 0.66, 0));
         g.add(mesh(geoCyl(0.02, 0.02, 0.64, 8), m.metal, 0, 0.32, 0));
         g.add(mesh(geoCyl(0.16, 0.16, 0.015), m.metal, 0, 0.01, 0));
@@ -503,6 +632,7 @@ export function mountTour(root: HTMLElement): Cleanup {
         g.add(shadeMesh);
         g.add(mesh(track(new THREE.SphereGeometry(0.05, 12, 10)), m.bulb, 0, CEILING - drop - 0.12, 0, false));
         addLamp(g, CEILING - drop - 0.2, 4);
+        useModels(g, [{ file: 'modern_ceiling_lamp_01', hang: true }]);
         break;
       }
       case 'floorLamp':
@@ -513,14 +643,15 @@ export function mountTour(root: HTMLElement): Cleanup {
         break;
       case 'plant':
         addPlant(g, 1.15);
+        useModels(g, [plantGroups.length % 2 ? { file: 'potted_plant_02', height: 0.95 } : { file: 'potted_plant_01', height: 1.3 }]);
         plantGroups.push(g);
         break;
       case 'bed': {
         g.add(mesh(geoRound(W, 0.28, D, 0.03), m.wood, 0, 0.18, 0));
-        g.add(mesh(geoRound(W - 0.06, 0.22, D - 0.1, 0.06), m.white, 0, 0.42, -0.02));
+        g.add(mesh(geoRound(W - 0.06, 0.22, D - 0.1, 0.06), m.linen, 0, 0.42, -0.02));
         g.add(mesh(geoRound(W, 0.08, D * 0.62, 0.04), m.fabric, 0, 0.56, -D * 0.19));
-        g.add(mesh(geoRound(0.62, 0.14, 0.4, 0.06), m.white, -W / 4, 0.6, D / 2 - 0.32));
-        g.add(mesh(geoRound(0.62, 0.14, 0.4, 0.06), m.white, W / 4, 0.6, D / 2 - 0.32));
+        g.add(mesh(geoRound(0.62, 0.14, 0.4, 0.06), m.linen, -W / 4, 0.6, D / 2 - 0.32));
+        g.add(mesh(geoRound(0.62, 0.14, 0.4, 0.06), m.linen, W / 4, 0.6, D / 2 - 0.32));
         g.add(mesh(geoRound(W + 0.1, 1.0, 0.08, 0.03), m.fabric, 0, 0.7, D / 2 + 0.02));
         break;
       }
@@ -535,25 +666,19 @@ export function mountTour(root: HTMLElement): Cleanup {
         for (let i = 1; i < 4; i++) g.add(mesh(geoBox(0.008, 2.3, 0.01), m.metal, -W / 2 + (W * i) / 4, 1.2, -D / 2 - 0.005, false));
         for (let i = 0; i < 4; i++) g.add(mesh(geoBox(0.02, 0.4, 0.03), m.metal, -W / 2 + (W * (i + 0.5)) / 4 + 0.3, 1.1, -D / 2 - 0.02, false));
         break;
-      case 'outdoorChair':
-        g.add(mesh(geoRound(W, 0.4, D, 0.08), m.wood, 0, 0.2, 0));
-        g.add(mesh(geoRound(W - 0.1, 0.12, D - 0.12, 0.05), m.fabric, 0, 0.45, 0));
-        g.add(mesh(geoRound(W, 0.45, 0.12, 0.05), m.wood, 0, 0.6, D / 2 - 0.06));
+      case 'outdoorSet':
+        g.add(mesh(geoRound(0.7, 0.04, 0.7, 0.02), m.wood, 0, 0.72, 0));
+        useModels(g, [{ file: 'outdoor_table_chair_set_01', turn: 90 }]);
         break;
-      case 'sideTable':
-        g.add(mesh(geoCyl(W / 2, W / 2, 0.04, 28), m.wood, 0, 0.48, 0));
-        g.add(mesh(geoCyl(0.03, 0.05, 0.46, 10), m.metal, 0, 0.23, 0));
+      case 'planter':
+        // Vasos de verdade ao longo do guarda-corpo.
+        for (const x of [-1, 0, 1]) g.add(mesh(geoCyl(0.2, 0.16, 0.4), m.pot, x, 0.2, 0));
+        useModels(g, [
+          { file: 'potted_plant_02', height: 0.85, x: -1.05 },
+          { file: 'potted_plant_01', height: 1.15, x: 0 },
+          { file: 'potted_plant_02', height: 0.85, x: 1.05, turn: 140 },
+        ]);
         break;
-      case 'planter': {
-        g.add(mesh(geoBox(W, 0.45, D), m.frame, 0, 0.225, 0));
-        const rand = seeded(5);
-        for (let i = 0; i < 8; i++) {
-          const b = mesh(leafGeo, i % 2 ? m.leaf : m.leafDark, -W / 2 + 0.2 + (i * (W - 0.4)) / 7, 0.55 + rand() * 0.1, 0);
-          b.scale.set(0.2 + rand() * 0.1, 0.2 + rand() * 0.15, 0.18);
-          g.add(b);
-        }
-        break;
-      }
       case 'vanity':
         g.add(mesh(geoBox(W, 0.4, D), m.wood, 0, 0.6, 0));
         g.add(mesh(geoBox(W + 0.02, 0.03, D + 0.02), m.stone, 0, 0.815, 0));
@@ -578,6 +703,7 @@ export function mountTour(root: HTMLElement): Cleanup {
         pic.position.set(0, 1.5, -0.02);
         pic.rotation.y = Math.PI;
         g.add(frame, pic);
+        useModels(g, [{ file: 'hanging_picture_frame_02', height: 0.75, y: 1.15 }]);
         break;
       }
     }
@@ -599,6 +725,7 @@ export function mountTour(root: HTMLElement): Cleanup {
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 80 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
+  sun.shadow.radius = 4; // sombras com borda suave
   sun.target.position.set(5, 0, 4);
   scene.add(sun, sun.target);
 
@@ -616,16 +743,27 @@ export function mountTour(root: HTMLElement): Cleanup {
   const unDecor = onDecor((decor) => {
     tweenColor(m.wall, decor.wall.color);
     tweenColor(m.fabric, decor.fabric.color);
-    tweenColor(m.wood, decor.wood);
+    tweenColor(m.wood, mixHex(decor.wood, '#ffffff', 0.35));
     tweenColor(m.metal, decor.metal);
     tweenColor(m.rug, decor.rug);
     tweenColor(m.accent, decor.accent);
     if (decor.floor.id !== lastFloor) {
       lastFloor = decor.floor.id;
-      drawFloor(floorTex.canvas, decor.floor);
-      floorTex.tex.repeat.set(decor.floor.id === 'cimento' ? 2 : 3, decor.floor.id === 'cimento' ? 2 : 3);
-      floorTex.tex.needsUpdate = true;
-      m.floor.roughness = decor.floor.id === 'cimento' ? 0.35 : 0.55;
+      const set = FLOOR_SETS[decor.floor.id];
+      if (set) {
+        // Textura real do piso; o desenho em canvas só aparece se ela não carregar.
+        m.floor.map = tex(`${set}_diffuse`, true);
+        m.floor.normalMap = tex(`${set}_nor_gl`);
+        m.floor.roughnessMap = tex(`${set}_rough`);
+        m.floor.roughness = 1;
+      } else {
+        drawFloor(floorTex.canvas, decor.floor);
+        floorTex.tex.needsUpdate = true;
+        m.floor.map = floorTex.tex;
+        m.floor.normalMap = m.floor.roughnessMap = null;
+        m.floor.roughness = 0.55;
+      }
+      m.floor.needsUpdate = true;
     }
     drawArt(artTex.canvas, decor);
     artTex.tex.needsUpdate = true;
@@ -634,6 +772,8 @@ export function mountTour(root: HTMLElement): Cleanup {
     lampColor = decor.lampColor;
     lampLights.forEach((l) => l.color.set(lampColor));
     m.bulb.emissive.set(lampColor);
+    glow.color = lampColor;
+    applyGlow();
   });
 
   // ---------- Sol ----------
@@ -641,9 +781,9 @@ export function mountTour(root: HTMLElement): Cleanup {
     const [x, y, z] = sunVector(position, 40);
     sun.position.set(5 + x, Math.max(y, 0.5), 4 + z);
     const day = Math.min(1, Math.sqrt(intensity));
-    sun.intensity = day * 3.6;
+    sun.intensity = day * 5.5;
     sun.color.set(mixHex('#f0a466', '#fff4e5', Math.min(1, Math.max(0, position.altitude / 30))));
-    hemi.intensity = 0.06 + day * 1.1;
+    hemi.intensity = 0.06 + day * 0.7;
     hemi.color.set(mixHex('#6f7f9a', '#e8f0ea', day));
     scene.environmentIntensity = 0.06 + day * 0.3;
     paintSky(sky.top, sky.bottom);
@@ -651,6 +791,8 @@ export function mountTour(root: HTMLElement): Cleanup {
     // Luminárias: quase apagadas de dia, acolhedoras à noite.
     lampLights.forEach((l) => (l.intensity = (l.userData.max as number) * (night > 0.05 ? 0.4 + night * 1.6 : 0.05)));
     m.bulb.emissiveIntensity = 0.3 + night * 2;
+    glow.intensity = night * 1.4;
+    applyGlow();
     renderer.toneMappingExposure = 1.1;
   });
 
@@ -781,6 +923,21 @@ export function mountTour(root: HTMLElement): Cleanup {
   };
   fullBtn?.addEventListener('click', onFull);
 
+  // ---------- Oclusão de ambiente (cantos e contatos mais escuros) ----------
+  // Só em telas maiores, onde a placa de vídeo costuma dar conta.
+  let composer: EffectComposer | null = null;
+  let gtao: GTAOPass | null = null;
+  if (window.matchMedia('(min-width: 768px) and (pointer: fine)').matches) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    gtao = new GTAOPass(scene, camera, 1, 1);
+    gtao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1, thickness: 1, scale: 1, samples: 16 });
+    gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+    gtao.blendIntensity = 1;
+    composer.addPass(gtao);
+    composer.addPass(new OutputPass());
+  }
+
   // ---------- Laço ----------
   const clock = new THREE.Clock();
   const frame = () => {
@@ -832,13 +989,16 @@ export function mountTour(root: HTMLElement): Cleanup {
     }
     if (moved) updateRoom();
     applyCamera();
-    renderer.render(scene, camera);
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
   };
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = viewport;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    composer?.setPixelRatio(renderer.getPixelRatio());
+    composer?.setSize(w, h);
     camera.aspect = w / h;
     camera.fov = w < 600 ? 78 : 68;
     camera.updateProjectionMatrix();
@@ -872,7 +1032,22 @@ export function mountTour(root: HTMLElement): Cleanup {
     spotButtons.forEach((b) => b.removeEventListener('click', onSpot));
     fullBtn?.removeEventListener('click', onFull);
     Object.values(m).forEach((mat) => gsap.killTweensOf((mat as THREE.MeshStandardMaterial).color));
+    disposed = true;
     disposables.forEach((d) => d.dispose());
+    loadedScenes.forEach((sc) =>
+      sc.traverse((o) => {
+        const me = o as THREE.Mesh;
+        if (!me.isMesh) return;
+        me.geometry.dispose();
+        const mats = Array.isArray(me.material) ? me.material : [me.material];
+        mats.forEach((mat) => {
+          Object.values(mat).forEach((v) => (v as THREE.Texture | null)?.isTexture && (v as THREE.Texture).dispose());
+          mat.dispose();
+        });
+      }),
+    );
+    gtao?.dispose();
+    composer?.dispose();
     envTexture.dispose();
     pmrem.dispose();
     renderer.dispose();
