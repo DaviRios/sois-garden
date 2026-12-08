@@ -1,0 +1,157 @@
+---
+import { TYPOLOGIES } from '../lib/floorplan';
+---
+
+<section class="section dark contact" id="contato" aria-labelledby="contact-title">
+  <svg class="contact-vine" viewBox="0 0 200 600" aria-hidden="true" data-contact-vine>
+    <path d="M100 600 C 60 500, 140 420, 100 320 S 60 140, 110 0" fill="none" stroke="#92b5a0" stroke-width="3" pathLength="1" class="vine-path"></path>
+    {
+      [520, 430, 330, 240, 140, 60].map((y, i) => (
+        <g transform={`translate(${i % 2 ? 108 : 92} ${y}) scale(${i % 2 ? 1 : -1} 1)`}>
+          <path class="vine-leaf" d="M0 0 C 10 -18, 36 -22, 52 -6 C 34 8, 12 8, 0 0 Z" fill="#92b5a0" />
+        </g>
+      ))
+    }
+  </svg>
+
+  <div class="wrap contact-grid">
+    <div>
+      <p class="eyebrow" data-reveal>Agende sua visita</p>
+      <h2 id="contact-title" data-reveal>Venha ver o jardim de perto.</h2>
+      <p class="lead" data-reveal>
+        O decorado fica no próprio terreno, ao lado do ipê centenário. Deixe seu contato e a nossa equipe chama você
+        para marcar um horário.
+      </p>
+      <ul class="contact-points" data-reveal>
+        <li>Visitas de terça a domingo, das 9h às 18h</li>
+        <li>Rua das Magnólias, 210 · Jardim Aurora</li>
+        <li>Lançamento previsto: 2º semestre de 2027</li>
+      </ul>
+    </div>
+
+    <form class="lead-form card" novalidate data-lead-form data-reveal>
+      <div class="field">
+        <label for="lead-name">Nome</label>
+        <input id="lead-name" name="name" autocomplete="name" required aria-describedby="err-name" />
+        <p class="error" id="err-name" data-error="name"></p>
+      </div>
+      <div class="field">
+        <label for="lead-email">E-mail</label>
+        <input id="lead-email" name="email" type="email" autocomplete="email" required aria-describedby="err-email" />
+        <p class="error" id="err-email" data-error="email"></p>
+      </div>
+      <div class="field">
+        <label for="lead-phone">Telefone com DDD</label>
+        <input id="lead-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required aria-describedby="err-phone" data-phone />
+        <p class="error" id="err-phone" data-error="phone"></p>
+      </div>
+      <div class="field">
+        <label for="lead-typology">Planta de interesse</label>
+        <select id="lead-typology" name="typology" required aria-describedby="err-typology">
+          <option value="">Escolha uma opção</option>
+          {TYPOLOGIES.map((t) => <option value={t.id}>{t.name}</option>)}
+          <option value="indeciso">Ainda não sei</option>
+        </select>
+        <p class="error" id="err-typology" data-error="typology"></p>
+      </div>
+      <button class="btn btn-primary submit" type="submit">Quero agendar</button>
+      <p class="form-status" role="status" data-form-status></p>
+      <p class="form-note">Demonstração: nenhum dado é enviado ou guardado.</p>
+    </form>
+  </div>
+</section>
+
+<style>
+  .contact {
+    overflow: hidden;
+  }
+
+  .contact-vine {
+    position: absolute;
+    right: 2vw;
+    top: 0;
+    height: 100%;
+    width: auto;
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .contact-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(2rem, 6vw, 5rem);
+    align-items: start;
+  }
+
+  .contact-points {
+    padding-left: 1.1rem;
+    color: rgb(242 238 229 / 0.8);
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .contact-points li::marker {
+    color: var(--sand);
+  }
+
+  .lead-form {
+    color: var(--ink);
+    padding: clamp(1.5rem, 3vw, 2.2rem);
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .field {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  label {
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  input,
+  select {
+    min-height: 48px;
+    padding: 0.6rem 0.9rem;
+    border-radius: 12px;
+    border: 1px solid rgb(37 51 45 / 0.25);
+    background: #fff;
+  }
+
+  input[aria-invalid='true'],
+  select[aria-invalid='true'] {
+    border-color: #b5524a;
+  }
+
+  .error {
+    min-height: 1.3em;
+    margin: 0;
+    font-size: 0.85rem;
+    color: #a2433b;
+  }
+
+  .submit {
+    margin-top: 0.4rem;
+  }
+
+  .form-status {
+    margin: 0;
+    font-weight: 600;
+    color: var(--forest);
+  }
+
+  .form-note {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+
+  @media (max-width: 860px) {
+    .contact-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

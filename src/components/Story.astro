@@ -1,0 +1,256 @@
+---
+const chapters = [
+  {
+    n: '01',
+    title: 'A semente',
+    text: 'Por trinta anos, o terreno da Rua das Magnólias foi o Viveiro Aurora. O projeto começou com um inventário: 40 árvores adultas ficaram exatamente onde estavam.',
+  },
+  {
+    n: '02',
+    title: 'A raiz',
+    text: 'A torre ocupa só 28% do terreno. A estrutura foi recuada para não tocar as raízes do ipê centenário, e a fachada recebeu brises de madeira certificada.',
+  },
+  {
+    n: '03',
+    title: 'A folha',
+    text: 'Todas as varandas são varandas jardim, com floreira irrigada por água de chuva. A torre está voltada para o norte, então há sol direto o ano inteiro.',
+  },
+  {
+    n: '04',
+    title: 'A flor',
+    text: 'No térreo, horta comunitária, pomar e um caminho de 400 metros entre as árvores. No topo, um rooftop com estufa e vista para o vale.',
+  },
+];
+
+// Pares de folhas ao longo do caule: [y, lado, escala]
+const leaves: [number, 1 | -1, number][] = [
+  [300, -1, 0.9],
+  [262, 1, 1],
+  [222, -1, 1.1],
+  [186, 1, 0.95],
+  [150, -1, 0.8],
+];
+---
+
+<section class="section story" id="historia" aria-labelledby="story-title" data-story>
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow" data-reveal>Nossa história</p>
+      <h2 id="story-title" data-reveal>Do viveiro ao jardim onde você mora.</h2>
+    </div>
+
+    <div class="story-grid">
+      <div class="story-visual" aria-hidden="true">
+        <div class="visual-sticky">
+          <svg viewBox="0 0 300 400" class="plant" data-plant>
+            <defs>
+              <radialGradient id="glow" cx="0.5" cy="0.4" r="0.6">
+                <stop offset="0" stop-color="#d9a77c" stop-opacity="0.45"></stop>
+                <stop offset="1" stop-color="#d9a77c" stop-opacity="0"></stop>
+              </radialGradient>
+            </defs>
+            <circle cx="150" cy="170" r="150" fill="url(#glow)" class="plant-glow"></circle>
+            <!-- Solo -->
+            <path d="M20 352 C 90 336, 210 336, 280 352 L 280 400 L 20 400 Z" fill="#25332d"></path>
+            <path d="M20 352 C 90 336, 210 336, 280 352" fill="none" stroke="#315c49" stroke-width="3"></path>
+            <!-- Semente -->
+            <ellipse class="seed" cx="150" cy="352" rx="12" ry="8" fill="#d9a77c"></ellipse>
+            <!-- Raízes -->
+            <path
+              class="root"
+              d="M150 352 C 146 368, 132 374, 122 390 M150 352 C 156 370, 170 376, 180 392 M150 352 C 150 370, 152 382, 150 398"
+              fill="none"
+              stroke="#d9a77c"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              pathLength="1"></path>
+            <!-- Caule -->
+            <path
+              class="stem"
+              d="M150 350 C 140 300, 162 250, 148 200 C 138 160, 156 130, 150 96"
+              fill="none"
+              stroke="#315c49"
+              stroke-width="5"
+              stroke-linecap="round"
+              pathLength="1"></path>
+            <!-- Folhas -->
+            {
+              leaves.map(([y, side, s]) => (
+                <g transform={`translate(${150 + side * 2} ${y}) scale(${side * s} ${s})`}>
+                  <g class="leaf">
+                    <path d="M0 0 C 14 -24, 48 -30, 70 -8 C 46 10, 16 10, 0 0 Z" fill={side > 0 ? '#315c49' : '#4f7a64'} />
+                    <path d="M3 -1 C 24 -8, 46 -10, 66 -8" fill="none" stroke="#92b5a0" stroke-width="1.5" />
+                  </g>
+                </g>
+              ))
+            }
+            <!-- Flor -->
+            <g transform="translate(150 92)"><g class="flower">
+              {
+                Array.from({ length: 6 }, (_, i) => (
+                  <ellipse cx="0" cy="-20" rx="11" ry="20" fill="#f2eee5" stroke="#d9a77c" stroke-width="1.5" transform={`rotate(${i * 60})`} />
+                ))
+              }
+              <circle r="10" fill="#d9a77c"></circle>
+            </g></g>
+          </svg>
+          <ol class="stage-dots">
+            {chapters.map((c, i) => <li data-stage-dot={i}>{c.n}</li>)}
+          </ol>
+        </div>
+      </div>
+
+      <ol class="chapters">
+        {
+          chapters.map((c, i) => (
+            <li class="chapter" data-chapter={i}>
+              <span class="chapter-n">{c.n}</span>
+              <h3>{c.title}</h3>
+              <p>{c.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+  .story-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(2rem, 6vw, 6rem);
+  }
+
+  .visual-sticky {
+    position: sticky;
+    top: calc(var(--header-h) + 4vh);
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
+  }
+
+  .plant {
+    width: min(420px, 100%);
+    height: auto;
+  }
+
+  .stage-dots {
+    list-style: none;
+    display: flex;
+    gap: 0.6rem;
+    padding: 0;
+    margin: 0;
+  }
+
+  .stage-dots li {
+    font-size: 0.8rem;
+    font-weight: 600;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgb(37 51 45 / 0.2);
+    color: var(--ink-soft);
+    transition:
+      background-color 0.4s,
+      color 0.4s,
+      border-color 0.4s;
+  }
+
+  .stage-dots li.is-active {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: var(--cream);
+  }
+
+  .chapters {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .chapter {
+    min-height: 70vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-block: 2rem;
+    opacity: 0.35;
+    transition: opacity 0.6s var(--ease-out);
+  }
+
+  .chapter.is-active,
+  html:not(.motion-ok) .chapter {
+    opacity: 1;
+  }
+
+  .chapter-n {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    color: var(--sand);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+
+  .chapter h3 {
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    margin-top: 0.4rem;
+  }
+
+  .chapter p {
+    font-size: 1.15rem;
+    color: var(--ink-soft);
+    max-width: 46ch;
+  }
+
+  /* Estados iniciais da planta quando há animação. */
+  :global(html.motion-ok) .stem,
+  :global(html.motion-ok) .root {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  @media (max-width: 860px) {
+    .story-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .story-visual {
+      position: sticky;
+      top: var(--header-h);
+      z-index: 1;
+      background: var(--cream);
+      padding-block: 0.5rem;
+    }
+
+    .story-visual::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      height: 2.5rem;
+      background: linear-gradient(var(--cream), transparent);
+      pointer-events: none;
+    }
+
+    .visual-sticky {
+      position: static;
+    }
+
+    .stage-dots {
+      display: none;
+    }
+
+    .plant {
+      width: min(170px, 42vw);
+    }
+
+    .chapter {
+      min-height: 55vh;
+    }
+  }
+</style>

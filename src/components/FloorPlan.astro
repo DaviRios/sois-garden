@@ -1,0 +1,287 @@
+---
+import { TYPOLOGIES, formatArea, roomArea, totalArea } from '../lib/floorplan';
+
+const S = 46; // pixels por metro
+const PAD = 28;
+
+const fills: Record<string, string> = {
+  social: '#f2eee5',
+  intimo: '#d3e1d8',
+  servico: '#e9e2d3',
+  externo: '#92b5a0',
+};
+---
+
+<section class="section floorplan" id="planta" aria-labelledby="plan-title" data-floorplan>
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow" data-reveal>Plantas</p>
+      <h2 id="plan-title" data-reveal>Duas plantas, a mesma varanda jardim.</h2>
+      <p class="lead" data-reveal>
+        Passe o mouse ou o foco do teclado sobre os cômodos para ver medidas e detalhes. A varanda fica sempre na face
+        norte.
+      </p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Tipologias" data-reveal>
+      {
+        TYPOLOGIES.map((t, i) => (
+          <button
+            class="chip"
+            role="tab"
+            type="button"
+            id={`tab-${t.id}`}
+            aria-controls={`panel-${t.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'}
+            tabindex={i === 0 ? 0 : -1}
+            data-plan-tab={t.id}
+          >
+            {t.name} · {formatArea(totalArea(t))}
+          </button>
+        ))
+      }
+    </div>
+
+    {
+      TYPOLOGIES.map((t, i) => {
+        const w = t.width * S + PAD * 2 + 36;
+        const h = t.depth * S + PAD * 2;
+        return (
+          <div
+            class="plan-panel"
+            role="tabpanel"
+            id={`panel-${t.id}`}
+            aria-labelledby={`tab-${t.id}`}
+            hidden={i !== 0}
+            data-plan-panel={t.id}
+          >
+            <figure class="plan-figure card" data-reveal>
+              <svg viewBox={`0 0 ${w} ${h}`} class="plan-svg" aria-hidden="true">
+                <g transform={`translate(${PAD} ${PAD})`}>
+                  <rect x="-6" y="-6" width={t.width * S + 12} height={t.depth * S + 12} fill="#25332d" rx="4" />
+                  {t.rooms.map((r) => {
+                    const cx = (r.x + r.w / 2) * S;
+                    const cy = (r.y + r.h / 2) * S;
+                    const small = r.w * r.h < 6;
+                    return (
+                      <g class="room" data-room={r.id}>
+                        <rect
+                          x={r.x * S + 2}
+                          y={r.y * S + 2}
+                          width={r.w * S - 4}
+                          height={r.h * S - 4}
+                          fill={fills[r.kind]}
+                          rx="2"
+                        />
+                        {r.kind === 'externo' && (
+                          <g fill="#315c49" opacity="0.7">
+                            {Array.from({ length: Math.floor(r.w * 1.4) }, (_, k) => (
+                              <circle cx={r.x * S + 18 + k * 32} cy={r.y * S + 14} r="8" />
+                            ))}
+                          </g>
+                        )}
+                        <text x={cx} y={cy - (small ? 2 : 6)} class="room-name" text-anchor="middle">
+                          {r.name}
+                        </text>
+                        {!small && (
+                          <text x={cx} y={cy + 14} class="room-area" text-anchor="middle">
+                            {formatArea(roomArea(r))}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </g>
+                <g transform={`translate(${w - 20} 34)`} class="north">
+                  <path d="M0 -12 L 6 6 L 0 2 L -6 6 Z" fill="#c9705a" />
+                  <text y="20" text-anchor="middle">
+                    N
+                  </text>
+                </g>
+              </svg>
+              <figcaption class="sr-only">Planta da tipologia {t.name}; os detalhes de cada cômodo estão na lista ao lado.</figcaption>
+            </figure>
+
+            <div class="plan-side">
+              <dl class="plan-facts">
+                <div><dt>Área total</dt><dd>{formatArea(totalArea(t))}</dd></div>
+                <div><dt>Dormitórios</dt><dd>{t.bedrooms}</dd></div>
+                <div><dt>Suítes</dt><dd>{t.suites}</dd></div>
+                <div><dt>Vagas</dt><dd>{t.parking}</dd></div>
+              </dl>
+
+              <ul class="room-list">
+                {t.rooms.map((r) => (
+                  <li>
+                    <button type="button" class="room-btn" data-room-btn={r.id} aria-describedby={`note-${t.id}-${r.id}`}>
+                      <span class="swatch" style={`background:${fills[r.kind]}`} aria-hidden="true" />
+                      <span class="room-btn-name">{r.name}</span>
+                      <span class="room-btn-area">{formatArea(roomArea(r))}</span>
+                    </button>
+                    <p class="room-note" id={`note-${t.id}-${r.id}`}>
+                      {r.note}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        );
+      })
+    }
+    <p class="disclaimer">Plantas ilustrativas, com medidas aproximadas. Móveis não inclusos.</p>
+  </div>
+</section>
+
+<style>
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .plan-panel {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .plan-panel[hidden] {
+    display: none;
+  }
+
+  .plan-figure {
+    margin: 0;
+    padding: clamp(0.8rem, 2vw, 1.6rem);
+  }
+
+  .plan-svg {
+    width: 100%;
+    height: auto;
+  }
+
+  .room rect {
+    transition:
+      fill 0.3s,
+      filter 0.3s;
+  }
+
+  .room.is-active rect:first-child {
+    fill: var(--sand);
+  }
+
+  .room-name {
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
+    fill: var(--dark);
+    pointer-events: none;
+  }
+
+  .room-area {
+    font-size: 11px;
+    fill: var(--ink-soft);
+    pointer-events: none;
+  }
+
+  .north text {
+    font-size: 11px;
+    font-weight: 700;
+    fill: var(--dark);
+  }
+
+  .plan-facts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+    margin: 0 0 1.2rem;
+  }
+
+  .plan-facts div {
+    background: var(--forest);
+    color: var(--cream);
+    border-radius: var(--radius-sm);
+    padding: 0.7rem;
+    text-align: center;
+  }
+
+  .plan-facts dt {
+    font-size: 0.72rem;
+    opacity: 0.75;
+  }
+
+  .plan-facts dd {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+  }
+
+  .room-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .room-btn {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 14px 1fr auto;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.25s;
+  }
+
+  .room-btn:hover,
+  .room-btn.is-active {
+    background: rgb(217 167 124 / 0.25);
+  }
+
+  .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1px solid rgb(37 51 45 / 0.25);
+  }
+
+  .room-btn-area {
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.92rem;
+  }
+
+  .room-note {
+    margin: 0 0 0.3rem 2.2rem;
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s var(--ease-out);
+  }
+
+  .room-btn.is-active + .room-note {
+    max-height: 4em;
+  }
+
+  .disclaimer {
+    margin-top: 1.5rem;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+
+  @media (max-width: 960px) {
+    .plan-panel {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

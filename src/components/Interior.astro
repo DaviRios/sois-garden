@@ -1,0 +1,216 @@
+---
+const hotspots = [
+  { id: 'janela', x: 22, y: 40, title: 'Janelas piso-teto', text: 'Caixilhos de 2,60 m com vidro duplo, que deixam entrar luz e seguram o barulho.' },
+  { id: 'piso', x: 52, y: 84, title: 'Piso em madeira', text: 'Assoalho de madeira de reflorestamento na sala e nos quartos.' },
+  { id: 'plantas', x: 82, y: 56, title: 'Ponto de rega', text: 'Torneira e ralo junto à parede para cuidar das plantas dentro de casa.' },
+  { id: 'luz', x: 60, y: 22, title: 'Iluminação em camadas', text: 'Pontos para pendente, sanca e luz indireta, prontos para automação.' },
+];
+---
+
+<section class="section interior" id="interior" aria-labelledby="interior-title" data-interior>
+  <div class="wrap">
+    <div class="interior-grid">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Vista do interior</p>
+        <h2 id="interior-title" data-reveal>Uma sala que muda com a luz do dia.</h2>
+        <p class="lead" data-reveal>
+          A sala integrada tem janela para o norte, que recebe sol direto principalmente no outono e no inverno. A mancha de luz no piso acompanha o horário e a estação do estudo solar.
+          Toque nos pontos para conhecer os acabamentos.
+        </p>
+      </div>
+
+      <figure class="room-figure card" data-reveal="fade">
+        <svg viewBox="0 0 1000 640" class="room-svg" role="img" aria-labelledby="interior-desc">
+          <desc id="interior-desc">
+            Sala de estar ilustrada com janela grande à esquerda, sofá, tapete, estante, luminária pendente e plantas.
+          </desc>
+          <defs>
+            <linearGradient id="interior-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style="stop-color: var(--sky-top, #86ad97)"></stop>
+              <stop offset="1" style="stop-color: var(--sky-bottom, #f2eee5)"></stop>
+            </linearGradient>
+            <radialGradient id="lamp-glow">
+              <stop offset="0" stop-color="#f6d2a8" stop-opacity="0.9"></stop>
+              <stop offset="1" stop-color="#f6d2a8" stop-opacity="0"></stop>
+            </radialGradient>
+          </defs>
+
+          <!-- Paredes e piso -->
+          <rect width="1000" height="640" fill="#efe8da"></rect>
+          <rect class="room-shade" width="1000" height="640" fill="#25332d"></rect>
+          <polygon points="0,470 1000,470 1000,640 0,640" fill="#b98b64"></polygon>
+          <g stroke="#a77b57" stroke-width="2" opacity="0.6">
+            {Array.from({ length: 12 }, (_, i) => <line x1={i * 90} y1="470" x2={i * 110 - 100} y2="640" />)}
+          </g>
+
+          <!-- Janela -->
+          <rect x="60" y="70" width="300" height="400" fill="url(#interior-sky)"></rect>
+          <g fill="#4f7a64" opacity="0.8">
+            <ellipse cx="120" cy="440" rx="70" ry="60"></ellipse>
+            <ellipse cx="290" cy="450" rx="80" ry="50"></ellipse>
+          </g>
+          <g fill="none" stroke="#25332d" stroke-width="10">
+            <rect x="60" y="70" width="300" height="400"></rect>
+            <line x1="210" y1="70" x2="210" y2="470"></line>
+          </g>
+
+          <!-- Mancha de sol no piso -->
+          <polygon class="sunpatch" data-sunpatch points="70,480 350,480 470,630 120,630" fill="#f6d2a8"></polygon>
+
+          <!-- Luminária -->
+          <line x1="600" y1="0" x2="600" y2="150" stroke="#25332d" stroke-width="3"></line>
+          <circle class="lamp-glow" cx="600" cy="190" r="170" fill="url(#lamp-glow)"></circle>
+          <path d="M560 150 h 80 l 20 40 h -120 Z" fill="#315c49"></path>
+
+          <!-- Estante -->
+          <g>
+            <rect x="760" y="160" width="190" height="310" fill="#d9a77c"></rect>
+            <g fill="#a77b57"><rect x="760" y="250" width="190" height="8"></rect><rect x="760" y="350" width="190" height="8"></rect></g>
+            <rect x="780" y="200" width="20" height="50" fill="#315c49"></rect><rect x="804" y="210" width="16" height="40" fill="#25332d"></rect>
+            <rect x="860" y="300" width="60" height="50" fill="#f2eee5"></rect>
+            <circle cx="820" cy="420" r="22" fill="#92b5a0"></circle>
+          </g>
+
+          <!-- Tapete e sofá -->
+          <ellipse cx="560" cy="560" rx="300" ry="50" fill="#92b5a0" opacity="0.8"></ellipse>
+          <g>
+            <rect x="400" y="380" width="340" height="80" rx="24" fill="#315c49"></rect>
+            <rect x="390" y="430" width="360" height="70" rx="20" fill="#3d6b56"></rect>
+            <rect x="410" y="498" width="12" height="30" fill="#25332d"></rect>
+            <rect x="718" y="498" width="12" height="30" fill="#25332d"></rect>
+            <rect x="440" y="400" width="70" height="50" rx="12" fill="#d9a77c"></rect>
+          </g>
+
+          <!-- Planta grande no vaso -->
+          <g>
+            <path d="M880 600 l -20 -80 h 100 l -20 80 Z" fill="#25332d" transform="translate(-30 0)"></path>
+            {
+              [-60, -30, 0, 25, 55].map((a, i) => (
+                <g transform={`translate(880 520) rotate(${a})`}>
+                  <path d={`M0 0 C -30 -${60 + i * 8}, 20 -${120 + i * 10}, 0 -${150 + i * 8} C -10 -${110 + i * 8}, 40 -60, 0 0 Z`} fill={i % 2 ? '#315c49' : '#4f7a64'} />
+                </g>
+              ))
+            }
+          </g>
+        </svg>
+
+        {
+          hotspots.map((h) => (
+            <div class="hotspot" style={`left:${h.x}%;top:${h.y}%`} data-hotspot>
+              <button type="button" aria-expanded="false" aria-controls={`hs-${h.id}`} data-hotspot-btn>
+                <span class="sr-only">{h.title}</span>
+                <span class="pulse" aria-hidden="true" />
+              </button>
+              <div class="hotspot-card" id={`hs-${h.id}`} hidden>
+                <strong>{h.title}</strong>
+                <p>{h.text}</p>
+              </div>
+            </div>
+          ))
+        }
+      </figure>
+    </div>
+  </div>
+</section>
+
+<style>
+  .interior-grid {
+    display: grid;
+    grid-template-columns: 0.8fr 1.4fr;
+    gap: clamp(2rem, 5vw, 4rem);
+    align-items: center;
+  }
+
+  .room-figure {
+    position: relative;
+    margin: 0;
+    overflow: visible;
+  }
+
+  .room-svg {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+  }
+
+  .room-shade {
+    opacity: calc(var(--night, 0) * 0.45);
+    transition: opacity 0.5s;
+  }
+
+  .sunpatch {
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+
+  .lamp-glow {
+    opacity: var(--night, 0);
+    transition: opacity 0.5s;
+  }
+
+  .hotspot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+  }
+
+  .hotspot button {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+
+  .pulse {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--cream);
+    border: 6px solid var(--sand);
+    box-shadow: 0 0 0 0 rgb(217 167 124 / 0.6);
+    animation: pulse 2.2s infinite;
+  }
+
+  .hotspot button[aria-expanded='true'] .pulse {
+    background: var(--sand);
+    border-color: var(--forest);
+  }
+
+  @keyframes pulse {
+    70% {
+      box-shadow: 0 0 0 14px rgb(217 167 124 / 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgb(217 167 124 / 0);
+    }
+  }
+
+  .hotspot-card {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 6px);
+    transform: translateX(-50%);
+    width: min(260px, 70vw);
+    padding: 1rem 1.1rem;
+    background: var(--dark);
+    color: var(--cream);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow);
+    z-index: 5;
+  }
+
+  .hotspot-card p {
+    margin: 0.3rem 0 0;
+    font-size: 0.92rem;
+    color: rgb(242 238 229 / 0.85);
+  }
+
+  @media (max-width: 960px) {
+    .interior-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

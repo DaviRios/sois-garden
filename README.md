@@ -1,0 +1,61 @@
+# Soi's Garden
+
+Landing page do **Soi's Garden**, um empreendimento residencial **fictício** no bairro Jardim Aurora, na cidade (também fictícia) de Vale Sereno. Nomes, endereço, números e lugares do mapa são inventados para esta demonstração.
+
+## O que tem na página
+
+- **Herói** com entrada animada do título, parallax de folhas e contadores.
+- **Storytelling com rolagem**: quatro capítulos (semente, raiz, folha, flor) enquanto uma planta cresce ao lado, desenhada em SVG e ligada à rolagem.
+- **Prédio em 3D** (Three.js): maquete da torre com varandas jardim, brises, rooftop e as 40 árvores preservadas. Gira com o mouse, com o toque horizontal ou com as setas do teclado.
+- **Estudo solar**: um controle de horário e de estação move o sol de verdade (latitude do bairro fictício). A luz e as sombras da maquete, o céu da varanda e a mancha de sol na sala mudam juntos. Há os botões "Agora" e "Animar o dia".
+- **Plantas** das duas tipologias, com abas acessíveis e cômodos destacados ao passar o mouse ou o foco.
+- **Vista da varanda** e **vista do interior** ilustradas em SVG, com parallax e pontos clicáveis nos acabamentos.
+- **Mapa do bairro** com mercado, farmácia, hospital, conveniência, shopping e parques, filtros por categoria e tempo de caminhada.
+- **Formulário de interesse** com validação e máscara de telefone (demonstração: nada é enviado).
+
+## Paleta
+
+| Nome   | Cor       |
+| ------ | --------- |
+| Forest | `#315C49` |
+| Sage   | `#92B5A0` |
+| Cream  | `#F2EEE5` |
+| Sand   | `#D9A77C` |
+| Dark   | `#25332D` |
+
+## Animação e acessibilidade
+
+- GSAP + ScrollTrigger para as animações de rolagem e Lenis para a rolagem suave.
+- Sem sequestro de rolagem: nada é fixado com `pin`, os trechos "grudados" usam `position: sticky`, a roda do mouse não dá zoom na maquete e o arraste vertical no celular continua rolando a página.
+- O botão "Agendar visita" fica sempre visível no cabeçalho.
+- `prefers-reduced-motion`: sem Lenis, sem parallax e sem animações de entrada; o conteúdo aparece completo. A maquete não gira sozinha.
+- Toda animação e todo listener são criados dentro de `gsap.matchMedia()` ou com função de limpeza, e são desfeitos no `pagehide`.
+- A maquete 3D só é baixada quando a seção se aproxima da tela e só renderiza enquanto está visível.
+
+## Como rodar
+
+Requer Node 22.12 ou mais novo e pnpm.
+
+```bash
+pnpm install
+pnpm dev        # http://localhost:4321
+pnpm test       # testes unitários (Vitest)
+pnpm typecheck  # checagem de tipos
+pnpm build      # gera o site estático em dist/
+```
+
+## Estrutura
+
+```
+src/
+  lib/          lógica pura e testada (sol, mapa, plantas, formulário)
+  scripts/      código do navegador (animações, maquete 3D, interações)
+  components/   seções da página em Astro
+  layouts/      layout base
+  styles/       estilos globais e paleta
+tests/          testes unitários
+```
+
+## Integração contínua
+
+O GitHub Actions roda testes, checagem de tipos e build a cada push na `main` e em pull requests (`.github/workflows/ci.yml`).

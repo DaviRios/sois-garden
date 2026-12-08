@@ -1,0 +1,360 @@
+---
+import { ADDRESS, CATEGORIES, SITE, formatDistance, placesByDistance, type Category } from '../lib/places';
+
+const places = placesByDistance();
+const categories = Object.entries(CATEGORIES) as [Category, (typeof CATEGORIES)[Category]][];
+
+const glyph: Record<Category, string> = {
+  mercado: 'M',
+  farmacia: '+',
+  hospital: 'H',
+  conveniencia: '24',
+  shopping: 'S',
+  parque: '♣',
+};
+
+// Quarteirões do bairro fictício (x, y, w, h).
+const blocks: [number, number, number, number][] = [];
+for (let gx = 0; gx < 10; gx++) {
+  for (let gy = 0; gy < 7; gy++) {
+    blocks.push([gx * 104 + 12, gy * 96 + 10, 84, 76]);
+  }
+}
+---
+
+<section class="section location" id="localizacao" aria-labelledby="location-title" data-location>
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow" data-reveal>Localização</p>
+      <h2 id="location-title" data-reveal>Tudo a uma caminhada de distância.</h2>
+      <p class="lead" data-reveal>
+        {ADDRESS.street} · {ADDRESS.district}, {ADDRESS.city}. Mercado, farmácia, hospital, conveniência, shopping e dois
+        parques no entorno.
+      </p>
+    </div>
+
+    <div class="filters" role="group" aria-label="Filtrar lugares por categoria" data-reveal>
+      <button class="chip" type="button" aria-pressed="true" data-filter="todos">Todos</button>
+      {
+        categories.map(([key, c]) => (
+          <button class="chip" type="button" aria-pressed="false" data-filter={key}>
+            <span class="dot" style={`background:${c.color}`} aria-hidden="true" />
+            {c.plural}
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="map-layout">
+      <figure class="map card" data-reveal="fade">
+        <svg viewBox="0 0 1000 640" class="map-svg" aria-hidden="true" data-map-svg>
+          <rect width="1000" height="640" fill="#faf8f3"></rect>
+          <g fill="#ebe5d8">
+            {blocks.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} rx="6" />)}
+          </g>
+
+          <!-- Parques -->
+          <path d="M318 196 L 470 186 L 482 300 L 330 312 Z" fill="#92b5a0" opacity="0.9"></path>
+          <ellipse cx="410" cy="262" rx="34" ry="18" fill="#a9c9d0"></ellipse>
+          <path d="M560 60 C 640 40, 740 70, 760 140 C 740 210, 650 220, 590 190 C 540 160, 530 90, 560 60 Z" fill="#92b5a0" opacity="0.9"></path>
+          <g fill="#315c49" opacity="0.55">
+            {[[350, 220], [450, 210], [345, 290], [460, 290], [600, 110], [700, 100], [660, 170], [730, 150]].map(([x, y]) => <circle cx={x} cy={y} r="9" />)}
+          </g>
+
+          <!-- Riacho Sereno -->
+          <path d="M1000 40 C 860 120, 780 120, 700 200 S 520 330, 430 430 S 200 560, 0 600" fill="none" stroke="#a9c9d0" stroke-width="16" stroke-linecap="round"></path>
+
+          <!-- Avenidas -->
+          <g stroke="#ffffff" stroke-linecap="round">
+            <line x1="0" y1="326" x2="1000" y2="326" stroke-width="18"></line>
+            <line x1="508" y1="0" x2="508" y2="640" stroke-width="18"></line>
+            <line x1="0" y1="134" x2="1000" y2="134" stroke-width="12"></line>
+            <line x1="196" y1="0" x2="196" y2="640" stroke-width="12"></line>
+            <line x1="820" y1="0" x2="820" y2="640" stroke-width="12"></line>
+          </g>
+          <g class="street-label">
+            <text x="40" y="318">Av. Vale Sereno</text>
+            <text x="516" y="600" transform="rotate(-90 516 600)">Rua das Magnólias</text>
+            <text x="40" y="126">Rua dos Ipês</text>
+          </g>
+
+          <!-- Rota até o lugar escolhido -->
+          <line class="route" data-route x1={SITE.x} y1={SITE.y} x2={SITE.x} y2={SITE.y}></line>
+
+          <!-- Pins -->
+          {
+            places.map((p) => (
+              <g class="pin" data-pin={p.id} data-category={p.category} transform={`translate(${p.x} ${p.y})`}>
+                <g class="pin-drop"><g class="pin-body"><g transform="scale(1.35)">
+                  <path d="M0 0 C -6 -10, -16 -16, -16 -28 A 16 16 0 1 1 16 -28 C 16 -16, 6 -10, 0 0 Z" fill={CATEGORIES[p.category].color} />
+                  <text y="-23" text-anchor="middle" class="pin-glyph">
+                    {glyph[p.category]}
+                  </text>
+                </g></g></g>
+              </g>
+            ))
+          }
+
+          <!-- Soi's Garden -->
+          <g class="site" transform={`translate(${SITE.x} ${SITE.y})`}>
+            <circle r="28" fill="#315c49" opacity="0.18" class="site-pulse"></circle>
+            <circle r="16" fill="#315c49"></circle>
+            <path d="M0 8 C 0 0, -6 -2, -7 -9 C 0 -8, 4 -3, 4 3 C 4 -1, 6 -4, 9 -5 C 8 0, 5 3, 1 5" fill="none" stroke="#f2eee5" stroke-width="2" stroke-linecap="round"></path>
+            <text y="-26" text-anchor="middle" class="site-label">Soi's Garden</text>
+          </g>
+        </svg>
+        <figcaption class="map-note">Mapa ilustrativo de um bairro fictício. Distâncias estimadas a pé.</figcaption>
+      </figure>
+
+      <div class="places">
+        <div class="place-detail" aria-live="polite" data-place-detail>
+          <p class="detail-hint">Escolha um lugar na lista ou no mapa para ver a rota.</p>
+        </div>
+        <ul class="place-list" data-place-list>
+          {
+            places.map((p) => (
+              <li data-place-item={p.id} data-category={p.category}>
+                <button
+                  type="button"
+                  class="place-btn"
+                  aria-pressed="false"
+                  data-place-btn={p.id}
+                  data-name={p.name}
+                  data-label={CATEGORIES[p.category].label}
+                  data-color={CATEGORIES[p.category].color}
+                  data-distance={formatDistance(p.meters)}
+                  data-minutes={p.minutes}
+                  data-description={p.description}
+                  data-x={p.x}
+                  data-y={p.y}
+                >
+                  <span class="dot" style={`background:${CATEGORIES[p.category].color}`} aria-hidden="true" />
+                  <span class="place-text">
+                    <span class="place-name">{p.name}</span>
+                    <span class="place-cat">{CATEGORIES[p.category].label}</span>
+                  </span>
+                  <span class="place-dist">
+                    {p.minutes} min
+                    <small>{formatDistance(p.meters)}</small>
+                  </span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .map-layout {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .map {
+    margin: 0;
+    padding: 0.6rem;
+    overflow: hidden;
+  }
+
+  .map-svg {
+    width: 100%;
+    height: auto;
+    border-radius: calc(var(--radius) - 6px);
+  }
+
+  .map-note {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    padding: 0.6rem 0.4rem 0.2rem;
+  }
+
+  .street-label text {
+    font-size: 13px;
+    fill: var(--ink-soft);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .route {
+    stroke: var(--forest);
+    stroke-width: 4;
+    stroke-dasharray: 2 10;
+    stroke-linecap: round;
+  }
+
+  .pin {
+    cursor: pointer;
+    transition: opacity 0.35s;
+  }
+
+  .pin-body {
+    transition: transform 0.3s var(--ease-out);
+    transform-origin: 0 0;
+    filter: drop-shadow(0 4px 4px rgb(37 51 45 / 0.25));
+  }
+
+  .pin.is-active .pin-body,
+  .pin:hover .pin-body {
+    transform: scale(1.25);
+  }
+
+  .pin.is-dimmed {
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  .pin-glyph {
+    font-size: 13px;
+    font-weight: 700;
+    fill: #faf8f3;
+    pointer-events: none;
+  }
+
+  .site-label {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    fill: var(--forest);
+  }
+
+  .site-pulse {
+    transform-origin: 0 0;
+    animation: site 2.6s ease-out infinite;
+  }
+
+  @keyframes site {
+    from {
+      transform: scale(0.6);
+      opacity: 0.5;
+    }
+    to {
+      transform: scale(1.6);
+      opacity: 0;
+    }
+  }
+
+  .place-detail {
+    min-height: 132px;
+    padding: 1.2rem 1.3rem;
+    border-radius: var(--radius);
+    background: var(--forest);
+    color: var(--cream);
+    margin-bottom: 1rem;
+  }
+
+  .detail-hint {
+    margin: 0;
+    color: rgb(242 238 229 / 0.8);
+  }
+
+  .place-detail :global(h3) {
+    font-size: 1.4rem;
+    margin: 0.1rem 0 0.4rem;
+  }
+
+  .place-detail :global(.detail-cat) {
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--sage);
+  }
+
+  .place-detail :global(p) {
+    margin: 0;
+    color: rgb(242 238 229 / 0.85);
+    font-size: 0.95rem;
+  }
+
+  .place-detail :global(.detail-walk) {
+    margin-top: 0.5rem;
+    color: var(--sand);
+    font-weight: 600;
+  }
+
+  .place-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .place-list li[hidden] {
+    display: none;
+  }
+
+  .place-btn {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 10px 1fr auto;
+    gap: 0.8rem;
+    align-items: center;
+    min-height: 56px;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid rgb(37 51 45 / 0.1);
+    border-radius: 14px;
+    background: var(--cream-50);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 0.25s,
+      background-color 0.25s;
+  }
+
+  .place-btn:hover,
+  .place-btn[aria-pressed='true'] {
+    border-color: var(--forest);
+    background: #fff;
+  }
+
+  .place-text {
+    display: grid;
+  }
+
+  .place-name {
+    font-weight: 600;
+  }
+
+  .place-cat {
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+  }
+
+  .place-dist {
+    display: grid;
+    text-align: right;
+    font-weight: 600;
+    color: var(--forest);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .place-dist small {
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+
+  @media (max-width: 960px) {
+    .map-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

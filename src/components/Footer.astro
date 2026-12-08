@@ -1,0 +1,43 @@
+---
+import Logo from './Logo.astro';
+const year = new Date().getFullYear();
+---
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <Logo />
+    <p>
+      Soi's Garden é um empreendimento fictício, criado como demonstração de interface. Nomes, endereço, bairro, cidade,
+      imagens e números são ilustrativos.
+    </p>
+    <p class="copy">© {year} Soi's Garden · Projeto de demonstração</p>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    background: #1b2621;
+    color: rgb(242 238 229 / 0.7);
+    padding-block: 3rem;
+    font-size: 0.9rem;
+  }
+
+  .footer-inner {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .footer :global(.logo) {
+    color: var(--sage);
+  }
+
+  .footer p {
+    max-width: 70ch;
+    margin: 0;
+  }
+
+  .copy {
+    font-size: 0.8rem;
+    opacity: 0.7;
+  }
+</style>

@@ -1,0 +1,276 @@
+---
+const seasons = [
+  { day: 355, label: 'Verão' },
+  { day: 80, label: 'Outono' },
+  { day: 172, label: 'Inverno' },
+  { day: 266, label: 'Primavera' },
+];
+---
+
+<section class="section dark sun-study" id="predio-3d" aria-labelledby="sun-title" data-sun-study>
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow" data-reveal>Prédio em 3D e estudo solar</p>
+      <h2 id="sun-title" data-reveal>Arraste para girar. Escolha a hora e veja o sol passar.</h2>
+      <p class="lead" data-reveal>
+        A maquete calcula a posição real do sol na latitude do Jardim Aurora. Mude o horário e a estação para ver onde
+        bate luz e onde fica a sombra das árvores.
+      </p>
+    </div>
+
+    <div class="stage" data-reveal="fade">
+      <div class="viewport" data-building-viewport>
+        <canvas
+          data-building-canvas
+          role="img"
+          aria-label="Maquete 3D da torre do Soi's Garden, com jardim e árvores. A iluminação segue o horário escolhido."
+          tabindex="0"></canvas>
+        <div class="loading" data-building-loading>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Carregando a maquete…</span>
+        </div>
+        <div class="fallback" data-building-fallback hidden>
+          <p>Seu navegador não conseguiu abrir a maquete 3D. O estudo solar abaixo continua funcionando.</p>
+        </div>
+        <div class="compass" aria-hidden="true" data-compass>
+          <svg viewBox="-24 -24 48 48">
+            <circle r="23" fill="#f2eee5" opacity="0.92"></circle>
+            <path d="M0 -6 L 5 8 L 0 5 L -5 8 Z" fill="#c9705a"></path>
+            <text y="-10" text-anchor="middle" font-size="10" font-weight="700" fill="#25332d">N</text>
+          </svg>
+        </div>
+        <p class="hint" aria-hidden="true">Arraste para girar<span class="hint-keys"> · as setas do teclado também giram</span></p>
+      </div>
+
+      <div class="panel" role="group" aria-labelledby="sun-panel-title">
+        <h3 id="sun-panel-title" class="panel-title">Estudo solar</h3>
+
+        <div class="time">
+          <output class="clock" data-sun-clock for="sun-hour">12:00</output>
+          <span class="period" data-sun-period>Meio-dia</span>
+        </div>
+
+        <label class="range">
+          <span class="sr-only">Horário do dia</span>
+          <input id="sun-hour" type="range" min="0" max="24" step="0.25" value="12" data-sun-hour aria-valuetext="12:00" />
+          <span class="ticks" aria-hidden="true"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></span>
+        </label>
+
+        <div class="seasons" role="group" aria-label="Estação do ano">
+          {
+            seasons.map((s, i) => (
+              <button class="chip" type="button" aria-pressed={i === 0 ? 'true' : 'false'} data-season={s.day}>
+                {s.label}
+              </button>
+            ))
+          }
+        </div>
+
+        <div class="buttons">
+          <button class="btn btn-sand" type="button" data-sun-play aria-pressed="false">
+            <span data-play-label>Animar o dia</span>
+          </button>
+          <button class="btn btn-ghost" type="button" data-sun-now>Agora</button>
+        </div>
+
+        <dl class="readout">
+          <div><dt>Altura do sol</dt><dd data-sun-alt>–</dd></div>
+          <div><dt>Direção</dt><dd data-sun-dir>–</dd></div>
+          <div><dt>Nascer</dt><dd data-sun-rise>–</dd></div>
+          <div><dt>Pôr do sol</dt><dd data-sun-set>–</dd></div>
+        </dl>
+        <p class="sr-only" aria-live="polite" data-sun-live></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 1.5rem;
+    align-items: stretch;
+  }
+
+  .viewport {
+    position: relative;
+    min-height: clamp(380px, 60vh, 640px);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: linear-gradient(var(--sky-top, #86ad97), var(--sky-bottom, #f2eee5));
+    touch-action: pan-y;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  canvas:active {
+    cursor: grabbing;
+  }
+
+  .loading,
+  .fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.8rem;
+    color: var(--dark);
+    text-align: center;
+    padding: 2rem;
+  }
+
+  .loading[hidden],
+  .fallback[hidden] {
+    display: none;
+  }
+
+  .spinner {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 3px solid rgb(37 51 45 / 0.2);
+    border-top-color: var(--forest);
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .compass {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    width: 52px;
+    height: 52px;
+    transform: rotate(var(--compass, 0deg));
+  }
+
+  .compass svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .hint {
+    position: absolute;
+    bottom: 0.8rem;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    background: rgb(37 51 45 / 0.65);
+    color: var(--cream);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  @media (hover: none), (max-width: 600px) {
+    .hint-keys {
+      display: none;
+    }
+  }
+
+  .panel {
+    background: rgb(242 238 229 / 0.06);
+    border: 1px solid rgb(242 238 229 / 0.12);
+    border-radius: var(--radius);
+    padding: 1.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.3rem;
+  }
+
+  .panel-title {
+    font-size: 1.1rem;
+    margin: 0;
+    color: var(--sage);
+    font-family: var(--font-body);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .time {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+  }
+
+  .clock {
+    font-family: var(--font-display);
+    font-size: 3.4rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .period {
+    color: var(--sand);
+    font-weight: 600;
+  }
+
+  .range input {
+    width: 100%;
+    accent-color: var(--sand);
+    height: 32px;
+    cursor: pointer;
+  }
+
+  .ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: rgb(242 238 229 / 0.55);
+  }
+
+  .seasons,
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .buttons .btn-ghost {
+    color: var(--cream);
+  }
+
+  .buttons .btn-ghost:hover {
+    background: rgb(242 238 229 / 0.1);
+  }
+
+  .readout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.9rem 1rem;
+    margin: auto 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid rgb(242 238 229 / 0.12);
+  }
+
+  .readout dt {
+    font-size: 0.78rem;
+    color: rgb(242 238 229 / 0.6);
+  }
+
+  .readout dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 960px) {
+    .stage {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

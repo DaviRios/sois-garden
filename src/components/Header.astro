@@ -1,0 +1,212 @@
+---
+import Logo from './Logo.astro';
+
+const links = [
+  { href: '#historia', label: 'História' },
+  { href: '#predio-3d', label: 'Prédio 3D' },
+  { href: '#planta', label: 'Plantas' },
+  { href: '#varanda', label: 'Varanda' },
+  { href: '#interior', label: 'Interior' },
+  { href: '#localizacao', label: 'Localização' },
+];
+---
+
+<header class="site-header" data-header>
+  <div class="bar wrap">
+    <a href="#topo" class="brand" aria-label="Soi's Garden, voltar ao topo"><Logo /></a>
+
+    <nav class="nav" aria-label="Seções">
+      <ul id="menu-links" data-menu>
+        {links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+      </ul>
+    </nav>
+
+    <div class="actions">
+      <a class="btn btn-primary cta" href="#contato">Agendar visita</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-links" data-menu-toggle>
+        <span class="sr-only">Abrir menu</span>
+        <span class="bars" aria-hidden="true"><span></span><span></span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra de progresso botânica: um ramo que cresce com a leitura. -->
+  <svg class="progress-vine" viewBox="0 0 1000 14" preserveAspectRatio="none" aria-hidden="true">
+    <path class="stem" d="M0 9 C 120 3, 240 13, 360 8 S 600 3, 720 8 S 900 13, 1000 6" pathLength="1"></path>
+  </svg>
+</header>
+
+<style>
+  .site-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    height: var(--header-h);
+    transition:
+      background-color 0.4s var(--ease-out),
+      box-shadow 0.4s var(--ease-out);
+  }
+
+  .site-header.is-scrolled {
+    background: rgb(242 238 229 / 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 1px 0 rgb(37 51 45 / 0.08);
+  }
+
+  .bar {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .brand {
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+
+  .nav ul {
+    display: flex;
+    gap: 1.6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .nav a {
+    text-decoration: none;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--ink);
+    position: relative;
+    padding-block: 0.4rem;
+  }
+
+  .nav a::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--sand);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s var(--ease-out);
+  }
+
+  .nav a:hover::after,
+  .nav a[aria-current='true']::after {
+    transform: scaleX(1);
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .cta {
+    min-height: 44px;
+    padding: 0.55rem 1.2rem;
+    white-space: nowrap;
+  }
+
+  .menu-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgb(37 51 45 / 0.2);
+    background: var(--cream-50);
+    cursor: pointer;
+  }
+
+  .bars {
+    display: grid;
+    gap: 6px;
+    justify-items: center;
+  }
+
+  .bars span {
+    width: 18px;
+    height: 2px;
+    background: var(--ink);
+    transition: transform 0.3s var(--ease-out);
+  }
+
+  .menu-toggle[aria-expanded='true'] .bars span:first-child {
+    transform: translateY(4px) rotate(45deg);
+  }
+
+  .menu-toggle[aria-expanded='true'] .bars span:last-child {
+    transform: translateY(-4px) rotate(-45deg);
+  }
+
+  .progress-vine {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -7px;
+    width: 100%;
+    height: 14px;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .stem {
+    fill: none;
+    stroke: var(--forest);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 1;
+    stroke-dashoffset: var(--progress-offset, 1);
+  }
+
+  @media (max-width: 960px) {
+    .menu-toggle {
+      display: inline-grid;
+      place-items: center;
+    }
+
+    .nav ul {
+      position: absolute;
+      top: calc(var(--header-h) - 6px);
+      right: 1.25rem;
+      left: 1.25rem;
+      flex-direction: column;
+      gap: 0;
+      padding: 0.75rem;
+      background: var(--cream-50);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow);
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition:
+        opacity 0.25s,
+        transform 0.25s,
+        visibility 0.25s;
+    }
+
+    .nav ul.is-open {
+      visibility: visible;
+      opacity: 1;
+      transform: none;
+    }
+
+    .nav a {
+      display: block;
+      padding: 0.8rem 0.75rem;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .brand :global(.logo-text) {
+      display: none;
+    }
+  }
+</style>
