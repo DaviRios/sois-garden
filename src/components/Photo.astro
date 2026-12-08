@@ -1,0 +1,37 @@
+---
+import { photoSrcset, photoUrl, type Photo } from '../lib/photos';
+
+interface Props {
+  photo: Photo;
+  sizes?: string;
+  class?: string;
+  eager?: boolean;
+  position?: string;
+  decorative?: boolean;
+  [key: `data-${string}`]: unknown;
+}
+
+const { photo, sizes = '100vw', class: className, eager = false, position = 'center', decorative = false, ...rest } = Astro.props;
+---
+
+<img
+  class:list={['photo', className]}
+  src={photoUrl(photo, 1400)}
+  srcset={photoSrcset(photo)}
+  sizes={sizes}
+  alt={decorative ? '' : photo.alt}
+  loading={eager ? 'eager' : 'lazy'}
+  fetchpriority={eager ? 'high' : 'auto'}
+  decoding="async"
+  style={`object-position:${position}`}
+  {...rest}
+/>
+
+<style>
+  .photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+</style>

@@ -1,4 +1,9 @@
 ---
+import Photo from './Photo.astro';
+import { PHOTOS } from '../lib/photos';
+
+const chapterPhotos = [PHOTOS.nursery, PHOTOS.wood, PHOTOS.balconies, PHOTOS.garden];
+
 const chapters = [
   {
     n: '01',
@@ -22,14 +27,6 @@ const chapters = [
   },
 ];
 
-// Pares de folhas ao longo do caule: [y, lado, escala]
-const leaves: [number, 1 | -1, number][] = [
-  [300, -1, 0.9],
-  [262, 1, 1],
-  [222, -1, 1.1],
-  [186, 1, 0.95],
-  [150, -1, 0.8],
-];
 ---
 
 <section class="section story" id="historia" aria-labelledby="story-title" data-story>
@@ -42,58 +39,18 @@ const leaves: [number, 1 | -1, number][] = [
     <div class="story-grid">
       <div class="story-visual" aria-hidden="true">
         <div class="visual-sticky">
-          <svg viewBox="0 0 300 400" class="plant" data-plant>
-            <defs>
-              <radialGradient id="glow" cx="0.5" cy="0.4" r="0.6">
-                <stop offset="0" stop-color="#d9a77c" stop-opacity="0.45"></stop>
-                <stop offset="1" stop-color="#d9a77c" stop-opacity="0"></stop>
-              </radialGradient>
-            </defs>
-            <circle cx="150" cy="170" r="150" fill="url(#glow)" class="plant-glow"></circle>
-            <!-- Solo -->
-            <path d="M20 352 C 90 336, 210 336, 280 352 L 280 400 L 20 400 Z" fill="#25332d"></path>
-            <path d="M20 352 C 90 336, 210 336, 280 352" fill="none" stroke="#315c49" stroke-width="3"></path>
-            <!-- Semente -->
-            <ellipse class="seed" cx="150" cy="352" rx="12" ry="8" fill="#d9a77c"></ellipse>
-            <!-- Raízes -->
-            <path
-              class="root"
-              d="M150 352 C 146 368, 132 374, 122 390 M150 352 C 156 370, 170 376, 180 392 M150 352 C 150 370, 152 382, 150 398"
-              fill="none"
-              stroke="#d9a77c"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              pathLength="1"></path>
-            <!-- Caule -->
-            <path
-              class="stem"
-              d="M150 350 C 140 300, 162 250, 148 200 C 138 160, 156 130, 150 96"
-              fill="none"
-              stroke="#315c49"
-              stroke-width="5"
-              stroke-linecap="round"
-              pathLength="1"></path>
-            <!-- Folhas -->
+          <div class="frames" data-story-frames>
             {
-              leaves.map(([y, side, s]) => (
-                <g transform={`translate(${150 + side * 2} ${y}) scale(${side * s} ${s})`}>
-                  <g class="leaf">
-                    <path d="M0 0 C 14 -24, 48 -30, 70 -8 C 46 10, 16 10, 0 0 Z" fill={side > 0 ? '#315c49' : '#4f7a64'} />
-                    <path d="M3 -1 C 24 -8, 46 -10, 66 -8" fill="none" stroke="#92b5a0" stroke-width="1.5" />
-                  </g>
-                </g>
+              chapterPhotos.map((photo, i) => (
+                <div class:list={['frame', { 'is-active': i === 0 }]} data-frame={i}>
+                  <Photo photo={photo} sizes="(max-width: 860px) 100vw, 45vw" decorative />
+                </div>
               ))
             }
-            <!-- Flor -->
-            <g transform="translate(150 92)"><g class="flower">
-              {
-                Array.from({ length: 6 }, (_, i) => (
-                  <ellipse cx="0" cy="-20" rx="11" ry="20" fill="#f2eee5" stroke="#d9a77c" stroke-width="1.5" transform={`rotate(${i * 60})`} />
-                ))
-              }
-              <circle r="10" fill="#d9a77c"></circle>
-            </g></g>
-          </svg>
+            <svg class="frame-vine" viewBox="0 0 20 400" preserveAspectRatio="none" aria-hidden="true">
+              <path class="frame-vine-path" d="M10 400 C 2 320, 18 260, 10 200 S 2 80, 10 0" pathLength="1"></path>
+            </svg>
+          </div>
           <ol class="stage-dots">
             {chapters.map((c, i) => <li data-stage-dot={i}>{c.n}</li>)}
           </ol>
@@ -130,9 +87,54 @@ const leaves: [number, 1 | -1, number][] = [
     gap: 1.5rem;
   }
 
-  .plant {
-    width: min(420px, 100%);
-    height: auto;
+  .frames {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    max-height: calc(100svh - var(--header-h) - 8rem);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--dark);
+    box-shadow: var(--shadow);
+  }
+
+  .frame {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.6s var(--ease-out);
+  }
+
+  .frame.is-active {
+    opacity: 1;
+  }
+
+  :global(html.motion-ok) .frame {
+    transition: none;
+  }
+
+  .frame-vine {
+    position: absolute;
+    top: 1.2rem;
+    bottom: 1.2rem;
+    right: 1.2rem;
+    width: 14px;
+    height: calc(100% - 2.4rem);
+    overflow: visible;
+  }
+
+  .frame-vine-path {
+    fill: none;
+    stroke: var(--cream);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.85;
+  }
+
+  :global(html.motion-ok) .frame-vine-path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
   }
 
   .stage-dots {
@@ -205,14 +207,6 @@ const leaves: [number, 1 | -1, number][] = [
     max-width: 46ch;
   }
 
-  /* Estados iniciais da planta quando há animação. */
-  :global(html.motion-ok) .stem,
-  :global(html.motion-ok) .root {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    opacity: 0;
-  }
-
   @media (max-width: 860px) {
     .story-grid {
       grid-template-columns: 1fr;
@@ -245,8 +239,9 @@ const leaves: [number, 1 | -1, number][] = [
       display: none;
     }
 
-    .plant {
-      width: min(170px, 42vw);
+    .frames {
+      aspect-ratio: 16 / 10;
+      max-height: 34svh;
     }
 
     .chapter {

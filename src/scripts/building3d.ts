@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mixHex, sunVector } from '../lib/sun';
 import { onSun } from './sun-state';
 import { prefersReducedMotion, type Cleanup } from './types';
@@ -47,11 +48,17 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
+  // Ambiente de estúdio para reflexos realistas no vidro e no concreto.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTexture;
+  scene.environmentIntensity = 0.8;
+  scene.fog = new THREE.Fog('#c9d6cc', 110, 230);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
   camera.position.set(42, 26, -46);
 
@@ -72,25 +79,52 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
     return mesh;
   };
 
-  const m = {
-    lawn: mat(PALETTE.lawn),
-    path: mat('#e6dccb'),
-    concrete: mat(PALETTE.cream, { roughness: 0.7 }),
-    slab: mat('#e7e0d2'),
-    wood: mat(PALETTE.wood, { roughness: 0.6 }),
-    planter: mat(PALETTE.dark),
-    bush: mat(PALETTE.forest, { flatShading: true }),
-    bushLight: mat(PALETTE.leaf, { flatShading: true }),
-    trunk: mat('#5b4636'),
-    ipe: mat('#e3b35a', { flatShading: true }),
-    glass: mat('#3e5249', { roughness: 0.15, metalness: 0.3, emissive: new THREE.Color('#f6d2a8'), emissiveIntensity: 0 }),
-    glassDark: mat('#2c3a34', { roughness: 0.15, metalness: 0.3 }),
-    greenhouse: mat('#d3e1d8', { transparent: true, opacity: 0.45, roughness: 0.1 }),
-    water: mat('#a9c9d0', { roughness: 0.2 }),
+  const phys = (params: THREE.MeshPhysicalMaterialParameters) => {
+    const p = new THREE.MeshPhysicalMaterial(params);
+    disposables.push(p);
+    return p;
   };
 
-  // Terreno
-  const ground = add(new THREE.Mesh(geo(new THREE.CircleGeometry(60, 64)), m.lawn), false, true);
+  const m = {
+    lawn: mat('#7f9c72', { roughness: 1 }),
+    path: mat('#cfc6b6', { roughness: 0.95 }),
+    concrete: mat('#e9e4da', { roughness: 0.82 }),
+    slab: mat('#d9d3c7', { roughness: 0.75 }),
+    wood: mat('#8a5f3c', { roughness: 0.55 }),
+    planter: mat('#3a3d3a', { roughness: 0.7 }),
+    bush: mat('#2f5a3f', { roughness: 0.9 }),
+    bushLight: mat('#4e7a4f', { roughness: 0.9 }),
+    trunk: mat('#4d3b2c', { roughness: 1 }),
+    ipe: mat('#d9a441', { roughness: 0.85 }),
+    glass: phys({ color: '#1e2a2a', roughness: 0.05, metalness: 0.1, clearcoat: 1, reflectivity: 0.9 }),
+    glassDark: phys({ color: '#1b2426', roughness: 0.04, metalness: 0.15, clearcoat: 1, reflectivity: 1 }),
+    greenhouse: phys({ color: '#dfe9e3', roughness: 0.05, transmission: 0.85, thickness: 0.2, transparent: true, opacity: 0.55 }),
+    water: phys({ color: '#5f8c93', roughness: 0.05, metalness: 0.2, clearcoat: 1 }),
+    railing: phys({ color: '#cfe0dc', roughness: 0.05, transparent: true, opacity: 0.35 }),
+  };
+
+  // Terreno com textura de grama gerada em canvas (sem baixar imagens).
+  const grassCanvas = document.createElement('canvas');
+  grassCanvas.width = grassCanvas.height = 256;
+  const g2d = grassCanvas.getContext('2d');
+  if (g2d) {
+    g2d.fillStyle = '#7f9c72';
+    g2d.fillRect(0, 0, 256, 256);
+    const grassRand = seeded(3);
+    for (let i = 0; i < 9000; i++) {
+      const shade = 90 + Math.floor(grassRand() * 70);
+      g2d.fillStyle = `rgba(${shade - 40}, ${shade + 10}, ${shade - 50}, 0.35)`;
+      g2d.fillRect(grassRand() * 256, grassRand() * 256, 1.5, 1.5 + grassRand() * 2);
+    }
+  }
+  const grassTex = new THREE.CanvasTexture(grassCanvas);
+  grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping;
+  grassTex.repeat.set(18, 18);
+  grassTex.colorSpace = THREE.SRGBColorSpace;
+  disposables.push(grassTex);
+  m.lawn.map = grassTex;
+  m.lawn.color.set('#ffffff');
+  const ground = add(new THREE.Mesh(geo(new THREE.CircleGeometry(90, 64)), m.lawn), false, true);
   ground.rotation.x = -Math.PI / 2;
 
   const pathGeo = geo(new THREE.BoxGeometry(3, 0.06, 44));
@@ -108,12 +142,13 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
   const slabGeo = geo(new THREE.BoxGeometry(WIDTH + 0.6, 0.4, DEPTH + 0.6));
   const coreGeo = geo(new THREE.BoxGeometry(WIDTH, FLOOR_H - 0.4, DEPTH));
   const balconyGeo = geo(new THREE.BoxGeometry(WIDTH + 0.6, 0.3, 2.4));
+  const railGeo = geo(new THREE.BoxGeometry(WIDTH + 0.6, 1.1, 0.04));
   const planterGeo = geo(new THREE.BoxGeometry(WIDTH + 0.6, 0.8, 0.5));
-  const bushGeo = geo(new THREE.IcosahedronGeometry(0.55, 0));
+  const bushGeo = geo(new THREE.IcosahedronGeometry(0.55, 2));
   const finGeo = geo(new THREE.BoxGeometry(0.14, FLOOR_H - 0.4, 0.7));
   const windowGeo = geo(new THREE.PlaneGeometry(3.2, 2.2));
   const windowSideGeo = geo(new THREE.PlaneGeometry(2.2, 2.2));
-  const lit = mat('#f6d2a8', { emissive: new THREE.Color('#f6d2a8'), emissiveIntensity: 0, roughness: 0.2 });
+  const lit = phys({ color: '#20292a', roughness: 0.05, clearcoat: 1, emissive: new THREE.Color('#ffc98a'), emissiveIntensity: 0 });
   const rand = seeded(7);
   const windows: THREE.Mesh[] = [];
 
@@ -163,6 +198,9 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
       mesh.castShadow = mesh.receiveShadow = true;
       tower.add(mesh);
     });
+    const rail = new THREE.Mesh(railGeo, m.railing);
+    rail.position.set(0, y + 0.85, -DEPTH / 2 - 2.42);
+    tower.add(rail);
     for (let b = 0; b < 12; b++) {
       const bush = new THREE.Mesh(bushGeo, rand() > 0.5 ? m.bush : m.bushLight);
       const s = 0.7 + rand() * 0.6;
@@ -185,20 +223,38 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
   });
 
   // Árvores preservadas (40) e o ipê centenário.
-  const trunkGeo = geo(new THREE.CylinderGeometry(0.22, 0.32, 1, 6));
-  const canopyGeo = geo(new THREE.IcosahedronGeometry(1, 0));
+  const trunkGeo = geo(new THREE.CylinderGeometry(0.18, 0.3, 1, 10));
+  // Copa irregular: esfera com ruído nos vértices, para não parecer uma bola lisa.
+  const canopyGeo = geo(new THREE.IcosahedronGeometry(1, 3));
+  {
+    const pos = canopyGeo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const n = Math.sin(v.x * 5.1) * Math.cos(v.y * 4.3) * Math.sin(v.z * 6.7);
+      v.multiplyScalar(1 + n * 0.18);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    canopyGeo.computeVertexNormals();
+  }
   const placeTree = (x: number, z: number, h: number, r: number, material: THREE.Material) => {
     const trunk = new THREE.Mesh(trunkGeo, m.trunk);
     trunk.scale.set(1, h, 1);
     trunk.position.set(x, h / 2, z);
-    const canopy = new THREE.Mesh(canopyGeo, material);
-    canopy.scale.set(r, r * 1.1, r);
-    canopy.position.set(x, h + r * 0.7, z);
-    [trunk, canopy].forEach((mesh) => {
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-    });
+    trunk.castShadow = true;
+    scene.add(trunk);
+    // Copa formada por alguns volumes sobrepostos.
+    const blobs = 3 + Math.floor(rand() * 3);
+    for (let b = 0; b < blobs; b++) {
+      const canopy = new THREE.Mesh(canopyGeo, material);
+      const s = r * (0.55 + rand() * 0.35);
+      canopy.scale.set(s, s * (0.8 + rand() * 0.3), s);
+      canopy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+      canopy.position.set(x + (rand() - 0.5) * r, h + r * 0.5 + rand() * r * 0.6, z + (rand() - 0.5) * r);
+      canopy.castShadow = true;
+      canopy.receiveShadow = true;
+      scene.add(canopy);
+    }
   };
 
   let planted = 0;
@@ -268,7 +324,7 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
     compass.style.setProperty('--compass', `${(angle * 180) / Math.PI}deg`);
   };
 
-  const unsubscribe = onSun(({ position, intensity, night }) => {
+  const unsubscribe = onSun(({ position, intensity, night, sky }) => {
     const [x, y, z] = sunVector(position, 80);
     sun.position.set(x, Math.max(y, 2), z);
     // Luz direta cresce rápido depois do nascer; a luz ambiente nunca apaga de todo.
@@ -280,6 +336,7 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
     hemi.groundColor.set(mixHex('#2c3a34', '#6d8a76', day));
     lit.emissiveIntensity = night * 1.6;
     renderer.toneMappingExposure = 1 + (1 - day) * 0.15;
+    (scene.fog as THREE.Fog).color.set(sky.bottom);
   });
 
   const resize = () => {
@@ -318,6 +375,8 @@ export function mountBuilding(viewport: HTMLElement): Cleanup {
     controls.dispose();
     renderer.setAnimationLoop(null);
     disposables.forEach((d) => d.dispose());
+    envTexture.dispose();
+    pmrem.dispose();
     renderer.dispose();
   };
 }

@@ -13,11 +13,24 @@ const glyph: Record<Category, string> = {
   parque: '♣',
 };
 
-// Quarteirões do bairro fictício (x, y, w, h).
+// Quarteirões do bairro fictício (x, y, w, h) e lotes com edificações dentro deles.
 const blocks: [number, number, number, number][] = [];
+const lots: [number, number, number, number][] = [];
+let seed = 11;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 for (let gx = 0; gx < 10; gx++) {
   for (let gy = 0; gy < 7; gy++) {
-    blocks.push([gx * 104 + 12, gy * 96 + 10, 84, 76]);
+    const bx = gx * 104 + 12;
+    const by = gy * 96 + 10;
+    blocks.push([bx, by, 84, 76]);
+    for (let lx = 0; lx < 3; lx++) {
+      for (let ly = 0; ly < 2; ly++) {
+        if (rnd() < 0.18) continue;
+        const w = 18 + rnd() * 8;
+        const h = 22 + rnd() * 10;
+        lots.push([bx + 5 + lx * 27 + rnd() * 2, by + 5 + ly * 36 + rnd() * 2, w, h]);
+      }
+    }
   }
 }
 ---
@@ -48,34 +61,47 @@ for (let gx = 0; gx < 10; gx++) {
     <div class="map-layout">
       <figure class="map card" data-mask>
         <svg viewBox="0 0 1000 640" class="map-svg" aria-hidden="true" data-map-svg>
-          <rect width="1000" height="640" fill="#faf8f3"></rect>
-          <g fill="#ebe5d8">
-            {blocks.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} rx="6" />)}
+          <rect width="1000" height="640" fill="#e9e6df"></rect>
+          <g fill="#f3f1ec">
+            {blocks.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} rx="3" />)}
+          </g>
+          <g fill="#dedad1" stroke="#d2cdc2" stroke-width="0.6">
+            {lots.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} rx="1" />)}
           </g>
 
           <!-- Parques -->
-          <path d="M318 196 L 470 186 L 482 300 L 330 312 Z" fill="#92b5a0" opacity="0.9"></path>
-          <ellipse cx="410" cy="262" rx="34" ry="18" fill="#a9c9d0"></ellipse>
-          <path d="M560 60 C 640 40, 740 70, 760 140 C 740 210, 650 220, 590 190 C 540 160, 530 90, 560 60 Z" fill="#92b5a0" opacity="0.9"></path>
-          <g fill="#315c49" opacity="0.55">
+          <path d="M318 196 L 470 186 L 482 300 L 330 312 Z" fill="#c5e1b8"></path>
+          <ellipse cx="410" cy="262" rx="34" ry="18" fill="#a6cfe4"></ellipse>
+          <path d="M560 60 C 640 40, 740 70, 760 140 C 740 210, 650 220, 590 190 C 540 160, 530 90, 560 60 Z" fill="#c5e1b8"></path>
+          <g fill="#a9d29a">
             {[[350, 220], [450, 210], [345, 290], [460, 290], [600, 110], [700, 100], [660, 170], [730, 150]].map(([x, y]) => <circle cx={x} cy={y} r="9" />)}
           </g>
 
           <!-- Riacho Sereno -->
-          <path d="M1000 40 C 860 120, 780 120, 700 200 S 520 330, 430 430 S 200 560, 0 600" fill="none" stroke="#a9c9d0" stroke-width="16" stroke-linecap="round"></path>
+          <path d="M1000 40 C 860 120, 780 120, 700 200 S 520 330, 430 430 S 200 560, 0 600" fill="none" stroke="#a6cfe4" stroke-width="16" stroke-linecap="round"></path>
 
           <!-- Avenidas -->
-          <g stroke="#ffffff" stroke-linecap="round">
+          <g stroke="#d6d1c6" stroke-linecap="butt">
+            <line x1="0" y1="326" x2="1000" y2="326" stroke-width="22"></line>
+            <line x1="508" y1="0" x2="508" y2="640" stroke-width="22"></line>
+            <line x1="0" y1="134" x2="1000" y2="134" stroke-width="15"></line>
+            <line x1="196" y1="0" x2="196" y2="640" stroke-width="15"></line>
+            <line x1="820" y1="0" x2="820" y2="640" stroke-width="15"></line>
+          </g>
+          <g stroke="#ffffff" stroke-linecap="butt">
             <line x1="0" y1="326" x2="1000" y2="326" stroke-width="18"></line>
             <line x1="508" y1="0" x2="508" y2="640" stroke-width="18"></line>
             <line x1="0" y1="134" x2="1000" y2="134" stroke-width="12"></line>
             <line x1="196" y1="0" x2="196" y2="640" stroke-width="12"></line>
             <line x1="820" y1="0" x2="820" y2="640" stroke-width="12"></line>
           </g>
+          <g stroke="#f7d58b" stroke-width="3">
+            <line x1="0" y1="326" x2="1000" y2="326"></line>
+          </g>
           <g class="street-label">
-            <text x="40" y="318">Av. Vale Sereno</text>
-            <text x="516" y="600" transform="rotate(-90 516 600)">Rua das Magnólias</text>
-            <text x="40" y="126">Rua dos Ipês</text>
+            <text x="40" y="330" class="on-road">Av. Vale Sereno</text>
+            <text x="512" y="600" transform="rotate(-90 512 600)" class="on-road">Rua das Magnólias</text>
+            <text x="40" y="138" class="on-road small">Rua dos Ipês</text>
           </g>
 
           <!-- Rota até o lugar escolhido -->
@@ -188,10 +214,17 @@ for (let gx = 0; gx < 10; gx++) {
   }
 
   .street-label text {
-    font-size: 13px;
-    fill: var(--ink-soft);
+    font-size: 11px;
+    fill: #6f6b63;
     font-weight: 500;
     letter-spacing: 0.02em;
+    paint-order: stroke;
+    stroke: #ffffff;
+    stroke-width: 3px;
+  }
+
+  .street-label .small {
+    font-size: 9.5px;
   }
 
   .route {

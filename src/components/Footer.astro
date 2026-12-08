@@ -1,5 +1,6 @@
 ---
 import Logo from './Logo.astro';
+import { PHOTOS, photoPage } from '../lib/photos';
 const year = new Date().getFullYear();
 ---
 
@@ -8,7 +9,20 @@ const year = new Date().getFullYear();
     <Logo />
     <p>
       Soi's Garden é um empreendimento fictício, criado como demonstração de interface. Nomes, endereço, bairro, cidade,
-      imagens e números são ilustrativos.
+      fotos e números são ilustrativos.
+    </p>
+    <p class="credits">
+      Fotos ilustrativas do <a href="https://unsplash.com" rel="noopener" target="_blank">Unsplash</a>, sob a licença
+      Unsplash:
+      {
+        Object.values(PHOTOS).map((p, i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={photoPage(p)} rel="noopener" target="_blank">{i + 1}</a>
+          </>
+        ))
+      }
+      . Nenhuma delas mostra o empreendimento.
     </p>
     <p class="copy">© {year} Soi's Garden · Projeto de demonstração</p>
   </div>
@@ -34,6 +48,10 @@ const year = new Date().getFullYear();
   .footer p {
     max-width: 70ch;
     margin: 0;
+  }
+
+  .credits a {
+    color: var(--sage);
   }
 
   .copy {

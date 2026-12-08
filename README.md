@@ -4,14 +4,18 @@ Landing page do **Soi's Garden**, um empreendimento residencial **fictício** no
 
 ## O que tem na página
 
-- **Herói** com entrada animada do título, parallax de folhas e contadores.
-- **Storytelling com rolagem**: quatro capítulos (semente, raiz, folha, flor) enquanto uma planta cresce ao lado, desenhada em SVG e ligada à rolagem.
-- **Prédio em 3D** (Three.js): maquete da torre com varandas jardim, brises, rooftop e as 40 árvores preservadas. Gira com o mouse, com o toque horizontal ou com as setas do teclado.
+- **Herói** com foto em tela cheia, entrada por máscara, título animado e contadores.
+- **Storytelling com rolagem**: quatro capítulos (semente, raiz, folha, flor), cada um com uma foto que abre por máscara, e um ramo que cresce com a leitura.
+- **Prédio em 3D** (Three.js): maquete da torre com materiais realistas (vidro com reflexo, concreto, madeira, guarda-corpo de vidro), varandas jardim, rooftop e as 40 árvores preservadas. Gira com o mouse, com o toque horizontal ou com as setas do teclado.
 - **Estudo solar**: um controle de horário e de estação move o sol de verdade (latitude do bairro fictício). A luz e as sombras da maquete, o céu da varanda e a mancha de sol na sala mudam juntos. Há os botões "Agora" e "Animar o dia".
 - **Plantas** das duas tipologias, com abas acessíveis e cômodos destacados ao passar o mouse ou o foco.
-- **Vista da varanda** e **vista do interior** ilustradas em SVG, com parallax e pontos clicáveis nos acabamentos.
+- **Vista da varanda** e **vista do interior** em fotos, com a luz ligada ao estudo solar (céu, hora dourada, noite e luminária), parallax e pontos clicáveis nos acabamentos.
 - **Mapa do bairro** com mercado, farmácia, hospital, conveniência, shopping e parques, filtros por categoria e tempo de caminhada.
 - **Formulário de interesse** com validação e máscara de telefone (demonstração: nada é enviado).
+
+## Fotos
+
+As fotos são ilustrativas, servidas pela CDN do Unsplash (licença Unsplash, uso gratuito) com tamanhos responsivos (`srcset`). O catálogo fica em `src/lib/photos.ts` e os créditos aparecem no rodapé. Nenhuma foto mostra o empreendimento, que é fictício. Para trocar por renders oficiais, basta mudar as entradas do catálogo.
 
 ## Paleta
 

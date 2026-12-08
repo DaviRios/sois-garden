@@ -33,6 +33,10 @@ function apply(state: SunState): void {
   root.setProperty('--sky-bottom', state.sky.bottom);
   root.setProperty('--daylight', state.intensity.toFixed(3));
   root.setProperty('--night', state.night.toFixed(3));
+  // Luz dourada: forte perto do nascer e do pôr do sol, some com o sol alto ou à noite.
+  const alt = state.position.altitude;
+  const golden = alt < -5 ? 0 : clamp(1 - Math.abs(alt - 3) / 14, 0, 1);
+  root.setProperty('--golden', golden.toFixed(3));
 }
 
 export function getSun(): SunState {

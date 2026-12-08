@@ -1,0 +1,68 @@
+/**
+ * Fotos usadas na página, servidas pela CDN do Unsplash (licença Unsplash: uso gratuito).
+ * São imagens ilustrativas: nenhuma mostra o empreendimento, que é fictício.
+ */
+
+export interface Photo {
+  /** Identificador do arquivo na CDN (parte depois de "photo-"). */
+  file: string;
+  /** Identificador da página da foto no Unsplash, para crédito. */
+  page: string;
+  alt: string;
+}
+
+export const PHOTOS = {
+  facade: {
+    file: '1782846027810-9129a9894463',
+    page: 'QUm_YQFsziM',
+    alt: 'Fachada com varandas jardim cheias de plantas e árvores à frente',
+  },
+  nursery: {
+    file: '1772907952251-09e722aafa6a',
+    page: 'z2XL3K7aPWs',
+    alt: 'Corredor de uma estufa com mudas e plantas tropicais',
+  },
+  wood: {
+    file: '1615406020658-6c4b805f1f30',
+    page: '3cl6impBd_8',
+    alt: 'Edifício com fachada de brises verticais de madeira',
+  },
+  balconies: {
+    file: '1758968402852-c2291f3cbb43',
+    page: 'eZcqC4Kowvk',
+    alt: 'Varandas com plantas iluminadas pelo sol do fim da tarde',
+  },
+  garden: {
+    file: '1788538812851-9aacd4189fa8',
+    page: 'FaiU4fRQzzE',
+    alt: 'Moradores cuidando de uma horta comunitária com canteiros elevados',
+  },
+  view: {
+    file: '1758194403577-a9e4dbfbade1',
+    page: 'nAQmBTv6JWo',
+    alt: 'Varanda com poltrona e guarda-corpo de madeira, com vista para um gramado arborizado e para a cidade',
+  },
+  living: {
+    file: '1721932423849-e9033192b190',
+    page: '7pvC_d2iXSE',
+    alt: 'Sala de estar com janelas amplas, piso de madeira, sofá, poltrona e plantas',
+  },
+} satisfies Record<string, Photo>;
+
+export const PHOTO_WIDTHS = [640, 960, 1400, 2000] as const;
+
+/** URL da foto na CDN, redimensionada e em formato automático (WebP/AVIF). */
+export function photoUrl(photo: Photo, width: number, quality = 72): string {
+  if (!Number.isFinite(width) || width <= 0) throw new Error('Largura inválida');
+  return `https://images.unsplash.com/photo-${photo.file}?auto=format&fit=crop&w=${Math.round(width)}&q=${quality}`;
+}
+
+/** Atributo srcset com as larguras padrão. */
+export function photoSrcset(photo: Photo, widths: readonly number[] = PHOTO_WIDTHS): string {
+  return widths.map((w) => `${photoUrl(photo, w)} ${w}w`).join(', ');
+}
+
+/** Página da foto no Unsplash (crédito). */
+export function photoPage(photo: Photo): string {
+  return `https://unsplash.com/photos/${photo.page}`;
+}

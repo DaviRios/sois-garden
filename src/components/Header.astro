@@ -54,6 +54,16 @@ const links = [
     box-shadow: 0 1px 0 rgb(37 51 45 / 0.08);
   }
 
+  /* No topo, o cabeçalho fica sobre a foto do herói: textos claros. */
+  .site-header:not(.is-scrolled) .brand :global(.logo),
+  .site-header:not(.is-scrolled) .nav > ul > li > a {
+    color: var(--cream);
+  }
+
+  .site-header:not(.is-scrolled) .stem {
+    stroke: var(--sand);
+  }
+
   .bar {
     height: 100%;
     display: flex;
@@ -198,9 +208,11 @@ const links = [
       transform: none;
     }
 
-    .nav a {
+    .nav a,
+    .site-header:not(.is-scrolled) .nav > ul > li > a {
       display: block;
       padding: 0.8rem 0.75rem;
+      color: var(--ink);
     }
   }
 

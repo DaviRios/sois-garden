@@ -79,12 +79,35 @@ function headerProgress(): Cleanup {
   };
 }
 
-/** Capítulos ativos e planta crescendo com a leitura. */
+/** Capítulos ativos: a foto do capítulo abre por máscara e um ramo cresce com a leitura. */
 function storyTriggers(animate: boolean): void {
   const story = document.querySelector<HTMLElement>('[data-story]');
   if (!story) return;
   const chapters = story.querySelectorAll<HTMLElement>('[data-chapter]');
   const dots = story.querySelectorAll<HTMLElement>('[data-stage-dot]');
+  const frames = Array.from(story.querySelectorAll<HTMLElement>('[data-frame]'));
+  let current = 0;
+
+  const show = (index: number) => {
+    if (index === current) return;
+    const prev = frames[current];
+    const next = frames[index];
+    current = index;
+    frames.forEach((f) => f.classList.toggle('is-active', f === next));
+    if (!animate || !next) return;
+    const down = frames.indexOf(next) > frames.indexOf(prev);
+    gsap.killTweensOf([next, next.firstElementChild]);
+    gsap.set(frames, { zIndex: 0 });
+    gsap.set(prev, { zIndex: 1, opacity: 1 });
+    gsap.fromTo(
+      next,
+      { zIndex: 2, opacity: 1, clipPath: down ? 'inset(100% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)' },
+      { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.1, ease: 'expo.inOut' },
+    );
+    gsap.fromTo(next.firstElementChild, { scale: 1.18 }, { scale: 1, duration: 1.6, ease: 'expo.out' });
+  };
+
+  if (animate) gsap.set(frames, { opacity: (i: number) => (i === 0 ? 1 : 0) });
 
   chapters.forEach((chapter, i) => {
     ScrollTrigger.create({
@@ -93,55 +116,34 @@ function storyTriggers(animate: boolean): void {
       end: 'bottom 40%',
       onToggle: (self) => {
         chapter.classList.toggle('is-active', self.isActive);
-        if (self.isActive) dots.forEach((d, k) => d.classList.toggle('is-active', k === i));
+        if (!self.isActive) return;
+        dots.forEach((d, k) => d.classList.toggle('is-active', k === i));
+        show(i);
       },
     });
   });
 
   if (!animate) return;
 
-  const plant = story.querySelector('[data-plant]');
-  if (!plant) return;
-  const leaves = plant.querySelectorAll('.leaf');
-  const tl = gsap.timeline({
-    defaults: { ease: 'none' },
-    scrollTrigger: {
-      trigger: story.querySelector('.chapters'),
-      start: 'top 65%',
-      end: 'bottom 70%',
-      scrub: 0.6,
-    },
+  gsap.to(story.querySelector('.frame-vine-path'), {
+    strokeDashoffset: 0,
+    ease: 'none',
+    scrollTrigger: { trigger: story.querySelector('.chapters'), start: 'top 60%', end: 'bottom 60%', scrub: 0.6 },
   });
-  tl.from(plant.querySelector('.seed'), { scale: 0, svgOrigin: '150 352', duration: 0.5 })
-    .set(plant.querySelectorAll('.root, .stem'), { opacity: 1 })
-    .to(plant.querySelector('.root'), { strokeDashoffset: 0, duration: 0.8 })
-    .to(plant.querySelector('.stem'), { strokeDashoffset: 0, duration: 1.4 })
-    .from(leaves, { scale: 0, transformOrigin: '0px 0px', stagger: 0.25, duration: 0.6 }, '-=0.9')
-    .from(plant.querySelector('.flower'), { scale: 0, rotate: -90, transformOrigin: '50% 50%', duration: 0.8 })
-    .from(plant.querySelector('.plant-glow'), { opacity: 0, duration: 0.8 }, '<');
 }
 
 function heroIntro(): void {
   const title = document.querySelectorAll('[data-hero-title] .line > span');
   const items = document.querySelectorAll('[data-hero-item]');
-  const figure = document.querySelector('[data-hero-figure]');
+  const media = document.querySelector('[data-hero-media]');
   const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.2 } });
-  tl.from(title, { yPercent: 110, stagger: 0.12 })
-    .from(items, { y: 24, opacity: 0, stagger: 0.08, duration: 1 }, 0.25)
-    .from(figure, { scale: 0.9, opacity: 0, duration: 1.4 }, 0.1)
-    .from('.hero-sun', { attr: { cy: 230 }, duration: 2.2, ease: 'power2.out' }, 0.3);
+  tl.fromTo(media, { clipPath: 'inset(8% 6% 8% 6%)', scale: 1.15 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.8, ease: 'expo.inOut', clearProps: 'clipPath' })
+    .from(title, { yPercent: 110, stagger: 0.12 }, 0.7)
+    .from(items, { y: 24, opacity: 0, stagger: 0.08, duration: 1 }, 0.9);
 
-  // Parallax suave das folhas de fundo e do sol do herói.
-  document.querySelectorAll<HTMLElement>('.hero [data-depth]').forEach((layer) => {
-    const depth = Number(layer.dataset.depth ?? 0.2);
-    gsap.to(layer, {
-      yPercent: depth * 60,
-      ease: 'none',
-      scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
-    });
-  });
-  gsap.to(figure, {
-    yPercent: -8,
+  // Parallax da foto do herói enquanto a página desce.
+  gsap.to('.hero-photo', {
+    yPercent: -12,
     ease: 'none',
     scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
   });
@@ -178,15 +180,14 @@ function reveals(): void {
 }
 
 function sceneParallax(): void {
-  document.querySelectorAll<SVGGElement>('[data-parallax]').forEach((layer) => {
-    const depth = Number(layer.dataset.parallax ?? 0.1);
+  document.querySelectorAll<HTMLElement>('[data-parallax-photo]').forEach((media) => {
     gsap.fromTo(
-      layer,
-      { y: depth * 160 },
+      media,
+      { yPercent: -6 },
       {
-        y: -depth * 160,
+        yPercent: 6,
         ease: 'none',
-        scrollTrigger: { trigger: layer.closest('figure'), start: 'top bottom', end: 'bottom top', scrub: true },
+        scrollTrigger: { trigger: media.parentElement, start: 'top bottom', end: 'bottom top', scrub: true },
       },
     );
   });
@@ -268,7 +269,7 @@ function splitHeadings(): Cleanup {
 /** Figuras abrem por máscara (clip-path) com leve zoom de dentro para fora. */
 function maskReveals(): void {
   document.querySelectorAll<HTMLElement>('[data-mask]').forEach((figure) => {
-    const inner = figure.querySelector(':scope > svg, :scope > .viewport, :scope .viewport');
+    const inner = figure.querySelector(':scope > svg, :scope .viewport, :scope .room-media img');
     const tl = gsap.timeline({ scrollTrigger: { trigger: figure, start: 'top 82%', once: true } });
     tl.fromTo(
       figure,

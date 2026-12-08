@@ -119,10 +119,11 @@ export function initSunControls(): Cleanup {
   };
 }
 
-/** Sol e mancha de luz das cenas ilustradas (varanda e interior). */
+/** Brilho do sol na vista da varanda e luz na sala, ligados ao estudo solar. */
 export function initSceneLight(): Cleanup {
-  const sun = document.querySelector<SVGCircleElement>('[data-scene-sun]');
-  const patch = document.querySelector<SVGPolygonElement>('[data-sunpatch]');
+  const scene = document.querySelector<HTMLElement>('[data-scene]');
+  const glow = document.querySelector<HTMLElement>('[data-scene-sun]');
+  const patch = document.querySelector<HTMLElement>('[data-sunpatch]');
   const sunNote = document.querySelector<HTMLElement>('[data-balcony-sun]');
 
   return onSun(({ position, intensity }) => {
@@ -135,34 +136,26 @@ export function initSceneLight(): Cleanup {
         position.altitude <= -4
           ? 'Noite: as luzes da cidade acendem.'
           : visible
-            ? 'Sol à vista, sobre o vale.'
+            ? 'Sol à vista, sobre o parque.'
             : `Sol a ${cardinal(position.azimuth).toLowerCase()}, fora do campo de visão da varanda.`;
     }
 
-    if (sun) {
-      const x = 600 + (delta / 75) * 600;
-      const y = 380 - Math.min(position.altitude, 70) * 5.2;
-      sun.setAttribute('cx', x.toFixed(1));
-      sun.setAttribute('cy', y.toFixed(1));
-      sun.style.opacity = visible ? '1' : '0';
-      sun.setAttribute('fill', position.altitude < 10 ? '#e9a46f' : '#f6d2a8');
+    if (scene && glow) {
+      const x = 50 + (delta / 75) * 50;
+      const y = 62 - Math.min(Math.max(position.altitude, -4), 70) * 0.85;
+      scene.style.setProperty('--sun-x', `${x.toFixed(1)}%`);
+      scene.style.setProperty('--sun-y', `${y.toFixed(1)}%`);
+      // Mais forte perto do horizonte (luz dourada), mais discreto com o sol alto.
+      const golden = position.altitude < 20 ? 1 : 0.55;
+      glow.style.opacity = visible ? String(Math.min(1, golden * (0.4 + intensity))) : '0';
     }
 
     if (patch) {
-      const altRad = (Math.max(position.altitude, 5) * Math.PI) / 180;
-      const depth = Math.min(150, 40 / Math.tan(altRad));
-      const shift = -delta * 2.2;
-      const pts = [
-        [70, 480],
-        [350, 480],
-        [350 + shift + depth * 0.6, 480 + depth],
-        [70 + shift + depth * 0.2, 480 + depth],
-      ];
-      patch.setAttribute('points', pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' '));
-      // Sol direto pela janela norte; com o sol do outro lado, só a claridade difusa do céu.
       const direct = Math.abs(delta) < 90;
-      const strength = position.altitude <= 0 ? 0 : direct ? 0.6 : 0.16;
-      patch.style.opacity = String(Math.min(0.6, intensity * strength));
+      const strength = position.altitude <= 0 ? 0 : direct ? 1 : 0.3;
+      patch.style.setProperty('--patch-x', `${(60 - delta * 0.35).toFixed(1)}%`);
+      patch.style.setProperty('--patch-angle', `${(180 + delta).toFixed(0)}deg`);
+      patch.style.opacity = String(Math.min(1, intensity * strength * 1.3));
     }
   });
 }
