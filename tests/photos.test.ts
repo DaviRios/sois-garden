@@ -17,7 +17,7 @@ describe('fotos', () => {
 
   it('monta a URL da CDN com largura e formato automático', () => {
     const url = photoUrl(PHOTOS.facade, 960);
-    expect(url).toContain('https://images.unsplash.com/photo-1782846027810-9129a9894463?');
+    expect(url).toContain('https://images.unsplash.com/photo-1724652378738-bd6ac3663fa3?');
     expect(url).toContain('w=960');
     expect(url).toContain('auto=format');
   });
@@ -30,7 +30,13 @@ describe('fotos', () => {
   it('gera srcset com todas as larguras', () => {
     const set = photoSrcset(PHOTOS.view);
     expect(set.split(', ')).toHaveLength(PHOTO_WIDTHS.length);
-    expect(set).toMatch(/ 2000w$/);
+    expect(set).toMatch(/ 2560w$/);
+  });
+
+  it('repassa a qualidade pedida a todas as larguras', () => {
+    expect(photoSrcset(PHOTOS.facade, [800, 1600], 85)).toBe(
+      `${photoUrl(PHOTOS.facade, 800, 85)} 800w, ${photoUrl(PHOTOS.facade, 1600, 85)} 1600w`,
+    );
   });
 
   it('aponta o crédito para a página da foto', () => {

@@ -13,9 +13,14 @@ export interface Photo {
 
 export const PHOTOS = {
   facade: {
-    file: '1782846027810-9129a9894463',
-    page: 'QUm_YQFsziM',
-    alt: 'Fachada com varandas jardim cheias de plantas e árvores à frente',
+    file: '1724652378738-bd6ac3663fa3',
+    page: 'AZrkXZO9VDM',
+    alt: 'Edifício residencial branco em terraços, com varandas cheias de plantas e um jardim à frente',
+  },
+  outside: {
+    file: '1782814247153-fcbe6193ad38',
+    page: 'Nc22USOQ0EU',
+    alt: 'Copas de árvores de um parque com prédios baixos ao fundo',
   },
   nursery: {
     file: '1772907952251-09e722aafa6a',
@@ -49,7 +54,7 @@ export const PHOTOS = {
   },
 } satisfies Record<string, Photo>;
 
-export const PHOTO_WIDTHS = [640, 960, 1400, 2000] as const;
+export const PHOTO_WIDTHS = [640, 960, 1400, 2000, 2560] as const;
 
 /** URL da foto na CDN, redimensionada e em formato automático (WebP/AVIF). */
 export function photoUrl(photo: Photo, width: number, quality = 72): string {
@@ -58,8 +63,8 @@ export function photoUrl(photo: Photo, width: number, quality = 72): string {
 }
 
 /** Atributo srcset com as larguras padrão. */
-export function photoSrcset(photo: Photo, widths: readonly number[] = PHOTO_WIDTHS): string {
-  return widths.map((w) => `${photoUrl(photo, w)} ${w}w`).join(', ');
+export function photoSrcset(photo: Photo, widths: readonly number[] = PHOTO_WIDTHS, quality = 72): string {
+  return widths.map((w) => `${photoUrl(photo, w, quality)} ${w}w`).join(', ');
 }
 
 /** Página da foto no Unsplash (crédito). */

@@ -169,14 +169,14 @@ function countUp(): void {
 function reveals(): void {
   const show = (batch: Element[]) =>
     gsap.to(batch, { opacity: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08, overwrite: true });
-  ScrollTrigger.batch('[data-reveal]', {
-    start: 'top 88%',
-    // Sem "once": combinado com onLeave ele quebra o refresh quando a página abre já rolada.
-    onEnter: show,
-    // Se a página abrir já rolada (recarga, link direto), o que ficou acima aparece ao voltar.
-    onEnterBack: show,
-    onLeave: show,
-  });
+  // Se a página abrir já rolada (recarga, link direto), o que já passou aparece direto,
+  // sem criar gatilhos que disparariam durante o refresh do ScrollTrigger.
+  const line = window.innerHeight * 0.88;
+  const all = gsap.utils.toArray<HTMLElement>('[data-reveal]');
+  const passed = all.filter((el) => el.getBoundingClientRect().top < line);
+  const ahead = all.filter((el) => !passed.includes(el));
+  if (passed.length) show(passed);
+  if (ahead.length) ScrollTrigger.batch(ahead, { start: 'top 88%', once: true, onEnter: show });
 }
 
 function sceneParallax(): void {

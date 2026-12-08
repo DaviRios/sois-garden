@@ -1,0 +1,478 @@
+---
+import { FABRICS, FLOORS, PRESETS, WALL_COLORS, describeDecor, presetChoice, resolveDecor } from '../lib/decor';
+import { SPOTS } from '../lib/tour';
+
+const groups = [
+  { key: 'floor', label: 'Piso', options: FLOORS },
+  { key: 'wall', label: 'Paredes', options: WALL_COLORS },
+  { key: 'fabric', label: 'Sofá e tecidos', options: FABRICS },
+];
+const initial = presetChoice('natural');
+const swatches = (p: (typeof PRESETS)[number]) => {
+  const d = resolveDecor(presetChoice(p.id));
+  return [d.floor.color, d.wall.color, d.fabric.color, d.accent];
+};
+---
+
+<section class="section tour dark" id="passeio" aria-labelledby="tour-title" data-tour>
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow" data-reveal>Passeio virtual</p>
+      <h2 id="tour-title" data-reveal>Entre, ande pela casa e decore do seu jeito.</h2>
+      <p class="lead" data-reveal>
+        Caminhe pelo decorado do Garden Duo em primeira pessoa: sala, cozinha, varanda, suíte e banheiro. Escolha um
+        estilo pronto ou troque piso, paredes e tecidos. A luz que entra pelas janelas segue o horário do estudo solar.
+      </p>
+    </div>
+
+    <div class="tour-grid">
+      <div class="tour-stage">
+        <div class="tour-viewport" data-tour-viewport>
+          <canvas
+            data-tour-canvas
+            tabindex="0"
+            role="img"
+            aria-label="Passeio 3D em primeira pessoa pelo apartamento decorado. Use W, A, S, D ou as setas para andar quando a imagem estiver em foco."
+          ></canvas>
+          <div class="fade" aria-hidden="true" data-tour-fade></div>
+          <div class="loading" data-tour-loading>
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Abrindo a porta do apartamento…</span>
+          </div>
+          <div class="fallback" data-tour-fallback hidden>
+            <p>Seu navegador não conseguiu abrir o passeio 3D. A decoração e a foto da sala continuam disponíveis.</p>
+          </div>
+
+          <p class="room-label" aria-live="polite"><span data-tour-room>Sala</span></p>
+          <button class="icon-btn full-btn" type="button" data-tour-fullscreen aria-label="Tela cheia">
+            <svg viewBox="0 0 24 24" aria-hidden="true"
+              ><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2"></path></svg
+            >
+          </button>
+
+          <div class="pad" aria-label="Andar" role="group">
+            <button class="icon-btn" type="button" data-pad="turn:-1" aria-label="Virar à esquerda">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+            </button>
+            <div class="pad-col">
+              <button class="icon-btn" type="button" data-pad="forward:1" aria-label="Andar para frente">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+              </button>
+              <button class="icon-btn" type="button" data-pad="forward:-1" aria-label="Andar para trás">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+              </button>
+            </div>
+            <button class="icon-btn" type="button" data-pad="turn:1" aria-label="Virar à direita">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+            </button>
+          </div>
+          <p class="hint" aria-hidden="true">
+            Arraste para olhar · toque no piso para andar<span class="hint-keys"> · W A S D ou setas</span>
+          </p>
+        </div>
+
+        <div class="spots" role="group" aria-label="Ir para um cômodo">
+          {SPOTS.map((s) => <button class="chip" type="button" data-tour-spot={s.id}>{s.label}</button>)}
+        </div>
+      </div>
+
+      <aside class="decor" aria-labelledby="decor-title" data-decor>
+        <h3 id="decor-title">Decoração</h3>
+        <div class="presets" role="group" aria-label="Estilos prontos">
+          {
+            PRESETS.map((p) => (
+              <button class="preset" type="button" aria-pressed={p.id === initial.preset ? 'true' : 'false'} data-preset={p.id}>
+                <span class="swatches" aria-hidden="true">
+                  {swatches(p).map((c) => <span style={`background:${c}`} />)}
+                </span>
+                <strong>{p.name}</strong>
+                <span class="preset-desc">{p.description}</span>
+              </button>
+            ))
+          }
+        </div>
+
+        {
+          groups.map((g) => (
+            <fieldset class="decor-group">
+              <legend>{g.label}</legend>
+              <div class="options">
+                {g.options.map((o) => (
+                  <button
+                    class="swatch-chip"
+                    type="button"
+                    aria-pressed={(initial as Record<string, string | undefined>)[g.key] === o.id ? 'true' : 'false'}
+                    data-decor-key={g.key}
+                    data-decor-value={o.id}
+                  >
+                    <span class="dot" style={`background:${o.color}`} aria-hidden="true" />
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ))
+        }
+        <p class="decor-summary" aria-live="polite" data-decor-summary>{describeDecor(resolveDecor(initial))}</p>
+        <p class="decor-note">Decorado ilustrativo; móveis não inclusos.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<style>
+  .tour-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.75fr);
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+    align-items: start;
+  }
+
+  .tour-viewport {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    min-height: 360px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #1c2622;
+    touch-action: pan-y;
+    box-shadow: var(--shadow);
+  }
+
+  .tour-viewport:fullscreen {
+    border-radius: 0;
+    aspect-ratio: auto;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    outline: none;
+  }
+
+  canvas:active {
+    cursor: grabbing;
+  }
+
+  canvas:focus-visible {
+    box-shadow: inset 0 0 0 3px var(--sand);
+  }
+
+  .fade {
+    position: absolute;
+    inset: 0;
+    background: #0e1512;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .loading,
+  .fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.8rem;
+    color: var(--cream);
+    text-align: center;
+    padding: 2rem;
+  }
+
+  .loading[hidden],
+  .fallback[hidden] {
+    display: none;
+  }
+
+  .spinner {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 3px solid rgb(242 238 229 / 0.2);
+    border-top-color: var(--sand);
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .room-label {
+    position: absolute;
+    left: 1rem;
+    top: 1rem;
+    margin: 0;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    background: rgb(20 28 25 / 0.6);
+    backdrop-filter: blur(6px);
+    color: var(--cream);
+    font-size: 0.85rem;
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .room-label span:empty {
+    display: none;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgb(242 238 229 / 0.25);
+    border-radius: 50%;
+    background: rgb(20 28 25 / 0.55);
+    backdrop-filter: blur(6px);
+    color: var(--cream);
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .icon-btn:hover {
+    background: rgb(49 92 73 / 0.85);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.94);
+  }
+
+  .icon-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .full-btn {
+    position: absolute;
+    right: 1rem;
+    top: 1rem;
+  }
+
+  .pad {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .pad-col {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .hint {
+    position: absolute;
+    left: 1rem;
+    bottom: 1rem;
+    margin: 0;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    background: rgb(20 28 25 / 0.55);
+    color: rgb(242 238 229 / 0.85);
+    font-size: 0.78rem;
+    pointer-events: none;
+    max-width: calc(100% - 12rem);
+  }
+
+  .spots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .decor {
+    background: rgb(242 238 229 / 0.06);
+    border: 1px solid rgb(242 238 229 / 0.12);
+    border-radius: var(--radius);
+    padding: clamp(1.2rem, 2.5vw, 1.6rem);
+  }
+
+  .decor h3 {
+    margin: 0 0 1rem;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.4rem;
+  }
+
+  .presets {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .preset {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 0.9rem;
+    align-items: center;
+    text-align: left;
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgb(242 238 229 / 0.16);
+    background: transparent;
+    color: var(--cream);
+    cursor: pointer;
+    font: inherit;
+    transition: border-color 0.25s, background 0.25s, transform 0.25s var(--ease-out);
+  }
+
+  .preset:hover {
+    border-color: rgb(242 238 229 / 0.4);
+    transform: translateY(-2px);
+  }
+
+  .preset[aria-pressed='true'] {
+    border-color: var(--sand);
+    background: rgb(217 167 124 / 0.14);
+  }
+
+  .swatches {
+    grid-row: span 2;
+    display: grid;
+    grid-template-columns: repeat(2, 16px);
+    gap: 3px;
+  }
+
+  .swatches span {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  }
+
+  .preset strong {
+    font-size: 1rem;
+  }
+
+  .preset-desc {
+    font-size: 0.82rem;
+    color: rgb(242 238 229 / 0.7);
+  }
+
+  .decor-group {
+    border: 0;
+    padding: 0;
+    margin: 1.2rem 0 0;
+  }
+
+  .decor-group legend {
+    padding: 0;
+    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sage);
+  }
+
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .swatch-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 36px;
+    padding: 0.3rem 0.75rem 0.3rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid rgb(242 238 229 / 0.18);
+    background: transparent;
+    color: var(--cream);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .swatch-chip:hover {
+    border-color: rgb(242 238 229 / 0.45);
+  }
+
+  .swatch-chip[aria-pressed='true'] {
+    border-color: var(--sand);
+    background: rgb(217 167 124 / 0.16);
+  }
+
+  .dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+  }
+
+  .decor-summary {
+    margin: 1.2rem 0 0;
+    font-size: 0.9rem;
+    color: rgb(242 238 229 / 0.85);
+  }
+
+  .decor-note {
+    margin: 0.4rem 0 0;
+    font-size: 0.75rem;
+    color: rgb(242 238 229 / 0.55);
+  }
+
+  @media (max-width: 1020px) {
+    .tour-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .presets {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .preset {
+      grid-template-columns: 1fr;
+      row-gap: 0.4rem;
+    }
+
+    .swatches {
+      grid-row: auto;
+      grid-template-columns: repeat(4, 16px);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .tour-viewport {
+      aspect-ratio: 4 / 5;
+    }
+
+    .presets {
+      grid-template-columns: 1fr;
+    }
+
+    .preset-desc {
+      display: none;
+    }
+
+    .hint-keys {
+      display: none;
+    }
+
+    .hint {
+      display: none;
+    }
+  }
+
+  @media (hover: none) {
+    .hint-keys {
+      display: none;
+    }
+  }
+</style>

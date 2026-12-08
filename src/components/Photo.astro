@@ -8,16 +8,17 @@ interface Props {
   eager?: boolean;
   position?: string;
   decorative?: boolean;
+  quality?: number;
   [key: `data-${string}`]: unknown;
 }
 
-const { photo, sizes = '100vw', class: className, eager = false, position = 'center', decorative = false, ...rest } = Astro.props;
+const { photo, sizes = '100vw', class: className, eager = false, position = 'center', decorative = false, quality = 72, ...rest } = Astro.props;
 ---
 
 <img
   class:list={['photo', className]}
-  src={photoUrl(photo, 1400)}
-  srcset={photoSrcset(photo)}
+  src={photoUrl(photo, 1400, quality)}
+  srcset={photoSrcset(photo, undefined, quality)}
   sizes={sizes}
   alt={decorative ? '' : photo.alt}
   loading={eager ? 'eager' : 'lazy'}
