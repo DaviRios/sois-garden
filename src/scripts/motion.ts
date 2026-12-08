@@ -169,14 +169,18 @@ function countUp(): void {
 function reveals(): void {
   const show = (batch: Element[]) =>
     gsap.to(batch, { opacity: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08, overwrite: true });
-  // Se a página abrir já rolada (recarga, link direto), o que já passou aparece direto,
-  // sem criar gatilhos que disparariam durante o refresh do ScrollTrigger.
-  const line = window.innerHeight * 0.88;
-  const all = gsap.utils.toArray<HTMLElement>('[data-reveal]');
-  const passed = all.filter((el) => el.getBoundingClientRect().top < line);
-  const ahead = all.filter((el) => !passed.includes(el));
-  if (passed.length) show(passed);
-  if (ahead.length) ScrollTrigger.batch(ahead, { start: 'top 88%', once: true, onEnter: show });
+  // IntersectionObserver em vez de ScrollTrigger.batch: abrir a página já rolada (recarga,
+  // link direto com #) não dispara gatilhos no meio do refresh do ScrollTrigger.
+  const io = new IntersectionObserver(
+    (entries) => {
+      const visible = entries.filter((e) => e.isIntersecting || e.boundingClientRect.bottom < 0).map((e) => e.target);
+      if (!visible.length) return;
+      visible.forEach((el) => io.unobserve(el));
+      show(visible);
+    },
+    { rootMargin: '0px 0px -12% 0px' },
+  );
+  gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => io.observe(el));
 }
 
 function sceneParallax(): void {

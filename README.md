@@ -10,9 +10,10 @@ Landing page do **Soi's Garden**, um empreendimento residencial **fictício** no
 - **Estudo solar**: um controle de horário e de estação move o sol de verdade (latitude do bairro fictício). Um disco de sol e um feixe de luz mostram de onde vem a luz; a luz e as sombras da maquete, com contraste alto, o céu da varanda e a mancha de sol na sala mudam juntos. Há os botões "Agora" e "Animar o dia".
 - **Plantas** das duas tipologias, com abas acessíveis e cômodos destacados ao passar o mouse ou o foco.
 - **Vista da varanda** e **vista do interior** em fotos, com a luz ligada ao estudo solar (céu, hora dourada, noite e luminária), parallax e pontos clicáveis nos acabamentos.
-- **Passeio virtual em primeira pessoa** (Three.js): ande pelo decorado do Garden Duo (sala, cozinha, varanda, suíte e banheiro) arrastando para olhar, tocando no piso para andar, com W A S D ou setas, ou com os botões na tela. Há colisão com paredes e móveis, atalhos para cada cômodo e tela cheia. A vista pelas janelas é uma foto real do parque, o céu e o sol que entra seguem o estudo solar, e à noite as luminárias acendem.
+- **Explorar por andar**: foto real de uma torre de 10 andares com cada andar clicável. Passar o mouse ou tocar num andar mostra os apartamentos (final 01 Garden Duo, final 02 Garden Trio) com área, dormitórios, preço e situação (fictícios).
+- **Planta 3D em corte** (Three.js): o Garden Duo abre como maquete sem teto, que gira arrastando. Passar o mouse num ambiente o destaca e clicar entra nele em primeira pessoa, com colisão, W A S D ou setas, botões na tela e tela cheia. A vista pelas janelas é uma foto real do parque, o sol segue o estudo solar e à noite as luminárias acendem. O Garden Trio leva à planta baixa.
   Móveis, vasos, luminárias e quadro são modelos 3D reais, e pisos, paredes, tecidos e bancadas usam texturas fotográficas, todos da [Poly Haven](https://polyhaven.com) (licença CC0), servidos pelo próprio site em `public/tour`. Há oclusão de ambiente e sombras suaves nas telas maiores.
-- **Decoração**: três estilos prontos (Natural, Urbano e Tropical) e trocas de piso, cor das paredes e tecidos, aplicadas na hora no passeio.
+- **Decoração**: três estilos prontos (Natural, Urbano e Tropical) e trocas de piso, cor das paredes e tecidos, aplicadas na hora na planta 3D e no passeio.
 - **Mapa do bairro** com mercado, farmácia, hospital, conveniência, shopping e parques, filtros por categoria e tempo de caminhada.
 - **Formulário de interesse** com validação e máscara de telefone (demonstração: nada é enviado).
 
@@ -38,7 +39,7 @@ As fotos são ilustrativas, servidas pela CDN do Unsplash (licença Unsplash, us
 - O botão "Agendar visita" fica sempre visível no cabeçalho.
 - `prefers-reduced-motion`: sem Lenis, sem parallax e sem animações de entrada; o conteúdo aparece completo. A maquete não gira sozinha.
 - Toda animação e todo listener são criados dentro de `gsap.matchMedia()` ou com função de limpeza, e são desfeitos no `pagehide`.
-- A maquete 3D e o passeio só são baixados quando a seção se aproxima da tela e só renderizam enquanto estão visíveis. No passeio, o teclado só move a câmera quando a imagem está em foco, e a troca de cômodo não tem transição com movimento reduzido.
+- A maquete 3D é baixada quando a seção se aproxima da tela, a planta 3D só monta quando alguém abre um apartamento, e ambas só renderizam enquanto estão visíveis. No passeio, o teclado só move a câmera quando a imagem está em foco, e a troca de cômodo não tem transição com movimento reduzido.
 - A maquete 3D só é baixada quando a seção se aproxima da tela e só renderiza enquanto está visível.
 
 ## Como rodar
@@ -57,7 +58,7 @@ pnpm build      # gera o site estático em dist/
 
 ```
 src/
-  lib/          lógica pura e testada (sol, mapa, plantas, formulário, fotos, passeio e decoração)
+  lib/          lógica pura e testada (sol, mapa, plantas, formulário, fotos, unidades, passeio e decoração)
   scripts/      código do navegador (animações, maquete 3D, interações)
   components/   seções da página em Astro
   layouts/      layout base

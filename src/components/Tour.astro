@@ -1,9 +1,13 @@
 ---
-import { FABRICS, FLOORS, PRESETS, WALL_COLORS, describeDecor, presetChoice, resolveDecor } from '../lib/decor';
-import { SPOTS } from '../lib/tour';
+import { FABRICS, FLOORS as FLOOR_FINISHES, PRESETS, WALL_COLORS, describeDecor, presetChoice, resolveDecor } from '../lib/decor';
+import { formatArea } from '../lib/floorplan';
+import { PHOTOS } from '../lib/photos';
+import { SPOTS, spotArea } from '../lib/tour';
+import { FACADE, FLOORS, STATUS_LABEL, floorBand, floorLabel, floorSummary, floorUnits, formatPrice } from '../lib/units';
+import Photo from './Photo.astro';
 
 const groups = [
-  { key: 'floor', label: 'Piso', options: FLOORS },
+  { key: 'floor', label: 'Piso', options: FLOOR_FINISHES },
   { key: 'wall', label: 'Paredes', options: WALL_COLORS },
   { key: 'fabric', label: 'Sofá e tecidos', options: FABRICS },
 ];
@@ -12,113 +16,630 @@ const swatches = (p: (typeof PRESETS)[number]) => {
   const d = resolveDecor(presetChoice(p.id));
   return [d.floor.color, d.wall.color, d.fabric.color, d.accent];
 };
+const START_FLOOR = 7;
+const availability = (n: number) => (n === 0 ? 'Esgotado' : n === 1 ? '1 disponível' : `${n} disponíveis`);
 ---
 
-<section class="section tour dark" id="passeio" aria-labelledby="tour-title" data-tour>
+<section class="section tour dark" id="andares" aria-labelledby="tour-title" data-tour data-stage="facade" data-tour-mode="orbit">
   <div class="wrap">
     <div class="section-head">
-      <p class="eyebrow" data-reveal>Passeio virtual</p>
-      <h2 id="tour-title" data-reveal>Entre, ande pela casa e decore do seu jeito.</h2>
+      <p class="eyebrow" data-reveal>Explore por andar</p>
+      <h2 id="tour-title" data-reveal>Escolha o andar, abra a planta e entre no apartamento.</h2>
       <p class="lead" data-reveal>
-        Caminhe pelo decorado do Garden Duo em primeira pessoa: sala, cozinha, varanda, suíte e banheiro. Escolha um
-        estilo pronto ou troque piso, paredes e tecidos. A luz que entra pelas janelas segue o horário do estudo solar.
+        Passe o mouse ou toque num andar da torre para ver os apartamentos, a área e o preço. Abra a planta 3D em corte,
+        gire a maquete e clique num ambiente para entrar nele em primeira pessoa.
       </p>
     </div>
 
-    <div class="tour-grid">
-      <div class="tour-stage">
-        <div class="tour-viewport" data-tour-viewport>
-          <canvas
-            data-tour-canvas
-            tabindex="0"
-            role="img"
-            aria-label="Passeio 3D em primeira pessoa pelo apartamento decorado. Use W, A, S, D ou as setas para andar quando a imagem estiver em foco."
-          ></canvas>
-          <div class="fade" aria-hidden="true" data-tour-fade></div>
-          <div class="loading" data-tour-loading>
-            <span class="spinner" aria-hidden="true"></span>
-            <span>Abrindo a porta do apartamento…</span>
-          </div>
-          <div class="fallback" data-tour-fallback hidden>
-            <p>Seu navegador não conseguiu abrir o passeio 3D. A decoração e a foto da sala continuam disponíveis.</p>
-          </div>
-
-          <p class="room-label" aria-live="polite"><span data-tour-room>Sala</span></p>
-          <button class="icon-btn full-btn" type="button" data-tour-fullscreen aria-label="Tela cheia">
-            <svg viewBox="0 0 24 24" aria-hidden="true"
-              ><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2"></path></svg
-            >
-          </button>
-
-          <div class="pad" aria-label="Andar" role="group">
-            <button class="icon-btn" type="button" data-pad="turn:-1" aria-label="Virar à esquerda">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
-            </button>
-            <div class="pad-col">
-              <button class="icon-btn" type="button" data-pad="forward:1" aria-label="Andar para frente">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
-              </button>
-              <button class="icon-btn" type="button" data-pad="forward:-1" aria-label="Andar para trás">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
-              </button>
-            </div>
-            <button class="icon-btn" type="button" data-pad="turn:1" aria-label="Virar à direita">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
-            </button>
-          </div>
-          <p class="hint" aria-hidden="true">
-            Arraste para olhar · toque no piso para andar<span class="hint-keys"> · W A S D ou setas</span>
-          </p>
-        </div>
-
-        <div class="spots" role="group" aria-label="Ir para um cômodo">
-          {SPOTS.map((s) => <button class="chip" type="button" data-tour-spot={s.id}>{s.label}</button>)}
-        </div>
-      </div>
-
-      <aside class="decor" aria-labelledby="decor-title" data-decor>
-        <h3 id="decor-title">Decoração</h3>
-        <div class="presets" role="group" aria-label="Estilos prontos">
+    <!-- Etapa 1: fachada -->
+    <div class="stage-facade" data-stage-panel="facade">
+      <figure class="tower" data-tower>
+        <Photo photo={PHOTOS.tower} sizes="(max-width: 900px) 92vw, 46vw" quality={80} decorative />
+        <svg class="bands" viewBox={`0 0 ${FACADE.width} ${FACADE.height}`} preserveAspectRatio="none" aria-hidden="true">
           {
-            PRESETS.map((p) => (
-              <button class="preset" type="button" aria-pressed={p.id === initial.preset ? 'true' : 'false'} data-preset={p.id}>
-                <span class="swatches" aria-hidden="true">
-                  {swatches(p).map((c) => <span style={`background:${c}`} />)}
-                </span>
-                <strong>{p.name}</strong>
-                <span class="preset-desc">{p.description}</span>
-              </button>
-            ))
+            FLOORS.map((f) => {
+              const b = floorBand(f);
+              return (
+                <g class="band" data-band={f}>
+                  <rect x={b.x} y={b.y} width={b.w} height={b.h} />
+                  <text x={b.x - 22} y={b.y + b.h / 2} text-anchor="end" dominant-baseline="middle">
+                    {f}
+                  </text>
+                </g>
+              );
+            })
+          }
+        </svg>
+        <p class="tower-tip" data-tower-tip aria-hidden="true"></p>
+        <figcaption class="sr-only">{PHOTOS.tower.alt}. Foto ilustrativa.</figcaption>
+      </figure>
+
+      <div class="floor-panel">
+        <div class="floor-list" role="group" aria-label="Escolha o andar">
+          {
+            FLOORS.map((f) => {
+              const s = floorSummary(f);
+              return (
+                <button
+                  class="floor-btn"
+                  type="button"
+                  data-floor={f}
+                  aria-pressed={f === START_FLOOR ? 'true' : 'false'}
+                  aria-label={`${floorLabel(f)}, ${availability(s.available).toLowerCase()}`}
+                >
+                  <span class="floor-num">{f}º</span>
+                  <span class={`floor-avail${s.available ? '' : ' none'}`}>{availability(s.available)}</span>
+                </button>
+              );
+            })
           }
         </div>
 
         {
-          groups.map((g) => (
-            <fieldset class="decor-group">
-              <legend>{g.label}</legend>
-              <div class="options">
-                {g.options.map((o) => (
-                  <button
-                    class="swatch-chip"
-                    type="button"
-                    aria-pressed={(initial as Record<string, string | undefined>)[g.key] === o.id ? 'true' : 'false'}
-                    data-decor-key={g.key}
-                    data-decor-value={o.id}
-                  >
-                    <span class="dot" style={`background:${o.color}`} aria-hidden="true" />
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          ))
+          FLOORS.map((f) => {
+            const s = floorSummary(f);
+            return (
+              <article class="floor-card" data-floor-card={f} hidden={f !== START_FLOOR} aria-labelledby={`floor-title-${f}`}>
+                <header>
+                  <h3 id={`floor-title-${f}`}>{floorLabel(f)}</h3>
+                  <p>
+                    {availability(s.available)}
+                    {s.from !== null && <> · a partir de {formatPrice(s.from)}</>}
+                  </p>
+                </header>
+                <ul class="units">
+                  {floorUnits(f).map((u) => (
+                    <li class="unit">
+                      <div class="unit-head">
+                        <strong>Apto {u.id}</strong>
+                        <span class={`status ${u.status}`}>{STATUS_LABEL[u.status]}</span>
+                      </div>
+                      <p class="unit-type">{u.typology.name}</p>
+                      <dl class="unit-facts">
+                        <div>
+                          <dt>Área</dt>
+                          <dd>{formatArea(u.area)}</dd>
+                        </div>
+                        <div>
+                          <dt>Dorms.</dt>
+                          <dd>
+                            {u.typology.bedrooms} ({u.typology.suites} {u.typology.suites > 1 ? 'suítes' : 'suíte'})
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Preço</dt>
+                          <dd>{u.status === 'vendido' ? '—' : formatPrice(u.price)}</dd>
+                        </div>
+                      </dl>
+                      {u.typology.id === 'duo' ? (
+                        <button class="btn btn-sand unit-btn" type="button" data-open-unit={u.id}>
+                          Abrir planta 3D
+                        </button>
+                      ) : (
+                        <a class="btn btn-ghost unit-btn" href="#planta" data-open-plan={u.typology.id}>
+                          Ver planta
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })
         }
-        <p class="decor-summary" aria-live="polite" data-decor-summary>{describeDecor(resolveDecor(initial))}</p>
-        <p class="decor-note">Decorado ilustrativo; móveis não inclusos.</p>
-      </aside>
+        <p class="floor-note">Preços e disponibilidade fictícios, só para demonstração.</p>
+      </div>
+    </div>
+
+    <!-- Etapa 2: planta 3D do apartamento -->
+    <div class="stage-floor" data-stage-panel="floor" hidden>
+      <div class="floor-bar">
+        <button class="btn btn-ghost back-btn" type="button" data-back-facade>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+          Voltar à fachada
+        </button>
+        <div class="floor-bar-title">
+          <h3 data-unit-title tabindex="-1">Apto 701 · Garden Duo</h3>
+          <p data-unit-meta></p>
+        </div>
+        <a class="btn btn-ghost" href="#interior">Ver fotos</a>
+      </div>
+
+      <div class="tour-grid">
+        <div class="tour-stage">
+          <div class="tour-viewport" data-tour-viewport>
+            <canvas
+              data-tour-canvas
+              tabindex="0"
+              role="img"
+              aria-label="Planta 3D do apartamento em corte. Arraste para girar e clique num ambiente para entrar nele. No passeio, use W, A, S, D ou as setas para andar."
+            ></canvas>
+            <div class="fade" aria-hidden="true" data-tour-fade></div>
+            <div class="loading" data-tour-loading>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Montando a planta 3D…</span>
+            </div>
+            <div class="fallback" data-tour-fallback hidden>
+              <p>Seu navegador não conseguiu abrir a planta 3D. A planta baixa e as fotos continuam disponíveis.</p>
+            </div>
+
+            <p class="room-label" aria-live="polite"><span data-tour-room></span></p>
+            <div class="view-btns">
+              <button class="btn btn-sand orbit-btn" type="button" data-tour-orbit>Voltar à planta 3D</button>
+              <button class="icon-btn" type="button" data-tour-fullscreen aria-label="Tela cheia">
+                <svg viewBox="0 0 24 24" aria-hidden="true"
+                  ><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2"></path></svg
+                >
+              </button>
+            </div>
+
+            <div class="pad" aria-label="Andar" role="group">
+              <button class="icon-btn" type="button" data-pad="turn:-1" aria-label="Virar à esquerda">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+              </button>
+              <div class="pad-col">
+                <button class="icon-btn" type="button" data-pad="forward:1" aria-label="Andar para frente">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+                </button>
+                <button class="icon-btn" type="button" data-pad="forward:-1" aria-label="Andar para trás">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+                </button>
+              </div>
+              <button class="icon-btn" type="button" data-pad="turn:1" aria-label="Virar à direita">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+              </button>
+            </div>
+            <p class="hint hint-orbit" aria-hidden="true">Arraste para girar · clique num ambiente para entrar</p>
+            <p class="hint hint-walk" aria-hidden="true">
+              Arraste para olhar · toque no piso para andar<span class="hint-keys"> · W A S D ou setas</span>
+            </p>
+          </div>
+
+          <div class="rooms" role="group" aria-label="Entrar num ambiente">
+            {
+              SPOTS.map((s) => (
+                <button class="room-chip" type="button" data-tour-spot={s.id}>
+                  <span>{s.label}</span>
+                  <small>{formatArea(spotArea(s))}</small>
+                </button>
+              ))
+            }
+          </div>
+          <p class="plan-note">Decorado ilustrativo do Garden Duo, com planta simplificada. Móveis não inclusos.</p>
+        </div>
+
+        <aside class="decor" aria-labelledby="decor-title" data-decor>
+          <h3 id="decor-title">Decoração</h3>
+          <div class="presets" role="group" aria-label="Estilos prontos">
+            {
+              PRESETS.map((p) => (
+                <button class="preset" type="button" aria-pressed={p.id === initial.preset ? 'true' : 'false'} data-preset={p.id}>
+                  <span class="swatches" aria-hidden="true">
+                    {swatches(p).map((c) => <span style={`background:${c}`} />)}
+                  </span>
+                  <strong>{p.name}</strong>
+                  <span class="preset-desc">{p.description}</span>
+                </button>
+              ))
+            }
+          </div>
+
+          {
+            groups.map((g) => (
+              <fieldset class="decor-group">
+                <legend>{g.label}</legend>
+                <div class="options">
+                  {g.options.map((o) => (
+                    <button
+                      class="swatch-chip"
+                      type="button"
+                      aria-pressed={(initial as Record<string, string | undefined>)[g.key] === o.id ? 'true' : 'false'}
+                      data-decor-key={g.key}
+                      data-decor-value={o.id}
+                    >
+                      <span class="dot" style={`background:${o.color}`} aria-hidden="true" />
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            ))
+          }
+          <p class="decor-summary" aria-live="polite" data-decor-summary>{describeDecor(resolveDecor(initial))}</p>
+        </aside>
+      </div>
     </div>
   </div>
 </section>
+
+<style>
+  /* ---------- Fachada ---------- */
+  .stage-facade {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.95fr);
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    align-items: start;
+  }
+
+  .stage-facade[hidden],
+  .stage-floor[hidden] {
+    display: none;
+  }
+
+  .tower {
+    position: relative;
+    margin: 0;
+    aspect-ratio: 1000 / 1497;
+    max-height: 86vh;
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    background: #34443c;
+    justify-self: center;
+    width: 100%;
+  }
+
+  @supports (aspect-ratio: 1) {
+    .tower {
+      width: min(100%, calc(86vh * 1000 / 1497));
+    }
+  }
+
+  .bands {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .band {
+    cursor: pointer;
+  }
+
+  .band rect {
+    fill: var(--sand);
+    fill-opacity: 0;
+    stroke: var(--cream);
+    stroke-opacity: 0;
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+    transition:
+      fill-opacity 0.25s var(--ease-out),
+      stroke-opacity 0.25s var(--ease-out);
+  }
+
+  .band text {
+    fill: var(--cream);
+    font-size: 34px;
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.25s;
+    paint-order: stroke;
+    stroke: rgb(37 51 45 / 0.6);
+    stroke-width: 6px;
+  }
+
+  .bands:hover .band rect {
+    stroke-opacity: 0.25;
+  }
+
+  .band.is-active rect {
+    fill-opacity: 0.42;
+    stroke-opacity: 0.95;
+  }
+
+  .band.is-active text {
+    opacity: 1;
+  }
+
+  .tower-tip {
+    position: absolute;
+    right: 1rem;
+    top: 0;
+    margin: 0;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    background: rgb(20 28 25 / 0.78);
+    backdrop-filter: blur(6px);
+    color: var(--cream);
+    font-size: 0.85rem;
+    font-weight: 600;
+    pointer-events: none;
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: opacity 0.25s;
+    white-space: nowrap;
+  }
+
+  .tower-tip.is-on {
+    opacity: 1;
+  }
+
+  .floor-list {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.45rem;
+  }
+
+  .floor-btn {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.55rem 0.4rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgb(242 238 229 / 0.18);
+    background: transparent;
+    color: var(--cream);
+    font: inherit;
+    cursor: pointer;
+    text-align: center;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+
+  .floor-btn:hover,
+  .floor-btn.is-hover {
+    border-color: rgb(242 238 229 / 0.5);
+  }
+
+  .floor-btn[aria-pressed='true'] {
+    border-color: var(--sand);
+    background: rgb(217 167 124 / 0.16);
+  }
+
+  .floor-num {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+  }
+
+  .floor-avail {
+    font-size: 0.72rem;
+    color: var(--sage);
+  }
+
+  .floor-avail.none {
+    color: rgb(242 238 229 / 0.45);
+  }
+
+  .floor-card {
+    margin-top: 1.4rem;
+    padding: clamp(1.2rem, 2.5vw, 1.6rem);
+    border-radius: var(--radius);
+    background: rgb(242 238 229 / 0.06);
+    border: 1px solid rgb(242 238 229 / 0.12);
+  }
+
+  .floor-card[hidden] {
+    display: none;
+  }
+
+  .floor-card header h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+  }
+
+  .floor-card header p {
+    margin: 0.2rem 0 0;
+    color: rgb(242 238 229 / 0.75);
+  }
+
+  .units {
+    list-style: none;
+    margin: 1.2rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.8rem;
+  }
+
+  .unit {
+    display: grid;
+    gap: 0.4rem;
+    padding: 1rem;
+    border-radius: var(--radius-sm);
+    background: rgb(20 28 25 / 0.35);
+  }
+
+  .unit-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .unit-type {
+    margin: 0;
+    color: var(--sage);
+    font-size: 0.9rem;
+  }
+
+  .status {
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .status.disponivel {
+    background: var(--sage);
+    color: var(--dark);
+  }
+
+  .status.reservado {
+    background: var(--sand);
+    color: var(--dark);
+  }
+
+  .status.vendido {
+    background: rgb(242 238 229 / 0.14);
+    color: rgb(242 238 229 / 0.75);
+  }
+
+  .unit-facts {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: 0.2rem 1.4rem;
+    margin: 0.2rem 0 0.4rem;
+  }
+
+  .unit-facts dt {
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgb(242 238 229 / 0.55);
+  }
+
+  .unit-facts dd {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .unit-btn {
+    justify-self: start;
+    min-height: 42px;
+    padding: 0.55rem 1.2rem;
+  }
+
+  .floor-note,
+  .plan-note {
+    margin: 0.8rem 0 0;
+    font-size: 0.78rem;
+    color: rgb(242 238 229 / 0.55);
+  }
+
+  /* ---------- Planta 3D ---------- */
+  .floor-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.2rem;
+  }
+
+  .floor-bar-title {
+    flex: 1;
+    min-width: 200px;
+  }
+
+  .floor-bar-title h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+    outline: none;
+  }
+
+  .floor-bar-title p {
+    margin: 0.1rem 0 0;
+    color: rgb(242 238 229 / 0.7);
+    font-size: 0.92rem;
+  }
+
+  .back-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .floor-bar .btn-ghost:hover {
+    background: rgb(242 238 229 / 0.08);
+  }
+
+  .view-btns {
+    position: absolute;
+    right: 1rem;
+    top: 1rem;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .orbit-btn {
+    min-height: 44px;
+    padding: 0.5rem 1.1rem;
+  }
+
+  [data-tour-mode='orbit'] .orbit-btn,
+  [data-tour-mode='orbit'] .pad,
+  [data-tour-mode='orbit'] .hint-walk {
+    display: none;
+  }
+
+  .tour:not([data-tour-mode='orbit']) .hint-orbit {
+    display: none;
+  }
+
+  .rooms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .room-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    min-height: 42px;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    border: 1px solid rgb(242 238 229 / 0.3);
+    background: transparent;
+    color: var(--cream);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      color 0.2s;
+  }
+
+  .room-chip small {
+    font-size: 0.75rem;
+    opacity: 0.7;
+  }
+
+  .room-chip:hover,
+  .room-chip.is-hover {
+    border-color: var(--sand);
+    background: rgb(217 167 124 / 0.16);
+  }
+
+  .room-chip[aria-current='true'] {
+    background: var(--sage);
+    border-color: var(--sage);
+    color: var(--dark);
+  }
+
+  @media (max-width: 900px) {
+    .stage-facade {
+      grid-template-columns: 1fr;
+    }
+
+    .tower {
+      width: min(100%, 520px);
+      max-height: none;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .floor-list {
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.3rem;
+    }
+
+    .floor-avail {
+      font-size: 0.62rem;
+    }
+
+    .unit-facts {
+      grid-template-columns: repeat(2, auto);
+    }
+  }
+</style>
 
 <style>
   .tour-grid {
@@ -252,12 +773,6 @@ const swatches = (p: (typeof PRESETS)[number]) => {
     height: 20px;
   }
 
-  .full-btn {
-    position: absolute;
-    right: 1rem;
-    top: 1rem;
-  }
-
   .pad {
     position: absolute;
     right: 1rem;
@@ -284,13 +799,6 @@ const swatches = (p: (typeof PRESETS)[number]) => {
     font-size: 0.78rem;
     pointer-events: none;
     max-width: calc(100% - 12rem);
-  }
-
-  .spots {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 1rem;
   }
 
   .decor {

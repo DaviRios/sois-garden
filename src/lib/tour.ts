@@ -25,6 +25,8 @@ export interface Spot extends Point {
   heading: number;
   /** Inclinação do olhar ao chegar, em graus (negativo = para baixo). */
   pitch?: number;
+  /** Área do ambiente no piso, destacada na planta 3D. */
+  room: { x: number; z: number; w: number; d: number };
 }
 
 export interface Zone {
@@ -73,12 +75,30 @@ export const WALLS: Wall[] = [
 
 /** Pontos de parada do passeio. */
 export const SPOTS: Spot[] = [
-  { id: 'sala', label: 'Sala', x: 3.05, z: 6.95, heading: 10 },
-  { id: 'cozinha', label: 'Cozinha', x: 3.25, z: 4.6, heading: 242 },
-  { id: 'varanda', label: 'Varanda', x: 3, z: 1.65, heading: 350, pitch: -9 },
-  { id: 'suite', label: 'Suíte', x: 7.2, z: 3.3, heading: 120 },
-  { id: 'banho', label: 'Banheiro', x: 8.65, z: 6.55, heading: 100 },
+  { id: 'sala', label: 'Estar', x: 3.05, z: 6.95, heading: 10, room: { x: 3, z: 2, w: 3, d: 6 } },
+  { id: 'cozinha', label: 'Cozinha e jantar', x: 3.25, z: 4.6, heading: 242, room: { x: 0, z: 2, w: 3, d: 6 } },
+  { id: 'varanda', label: 'Varanda', x: 3, z: 1.65, heading: 350, pitch: -9, room: { x: 0, z: 0, w: 6, d: 2 } },
+  { id: 'suite', label: 'Suíte', x: 7.2, z: 3.3, heading: 120, room: { x: 6, z: 2, w: 4, d: 4 } },
+  { id: 'banho', label: 'Banheiro', x: 8.65, z: 6.55, heading: 100, room: { x: 8, z: 6, w: 2, d: 2 } },
 ];
+
+/** Ambiente (ponto de parada) cuja área contém o ponto; o banheiro vence a suíte. */
+export function spotAt(p: Point, spots: Spot[] = SPOTS): Spot | undefined {
+  let found: Spot | undefined;
+  for (const s of spots) {
+    const r = s.room;
+    if (p.x >= r.x && p.x <= r.x + r.w && p.z >= r.z && p.z <= r.z + r.d) found = s;
+  }
+  // O canto da suíte fora do retângulo (x 6–8, z 6–8) também é suíte.
+  if (!found && p.x >= 6 && p.x <= 8 && p.z >= 6 && p.z <= 8) found = spots.find((s) => s.id === 'suite');
+  return found;
+}
+
+/** Área do ambiente em m². */
+export function spotArea(s: Spot): number {
+  const extra = s.id === 'suite' ? 4 : 0;
+  return s.room.w * s.room.d + extra;
+}
 
 export type FurnitureType =
   | 'sofa'

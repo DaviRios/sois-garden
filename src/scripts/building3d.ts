@@ -16,7 +16,7 @@ const PALETTE = {
   wood: '#a77b57',
 };
 
-const FLOORS = 8;
+const FLOORS = 10;
 const FLOOR_H = 3.2;
 const WIDTH = 16; // leste-oeste (X)
 const DEPTH = 10; // norte-sul (Z, norte = -Z)

@@ -11,6 +11,8 @@ import {
   headingVector,
   onFloor,
   resolveMove,
+  spotArea,
+  spotAt,
   zoneAt,
 } from '../src/lib/tour';
 
@@ -120,5 +122,23 @@ describe('resolveMove', () => {
   it('as zonas cobrem o apartamento', () => {
     const area = ZONES.filter((z) => z.id !== 'banho').reduce((a, z) => a + z.w * z.d, 0);
     expect(area).toBe(6 * 2 + 6 * 6 + 4 * 6);
+  });
+});
+
+describe('ambientes da planta 3D', () => {
+  it('o centro de cada ambiente pertence a ele', () => {
+    for (const s of SPOTS) expect(spotAt({ x: s.room.x + s.room.w / 2, z: s.room.z + s.room.d / 2 })?.id).toBe(s.id);
+  });
+
+  it('acha o ambiente de um clique no piso', () => {
+    expect(spotAt({ x: 1, z: 1 })?.id).toBe('varanda');
+    expect(spotAt({ x: 9, z: 7 })?.id).toBe('banho');
+    expect(spotAt({ x: 7, z: 7 })?.id).toBe('suite');
+    expect(spotAt({ x: 20, z: 20 })).toBeUndefined();
+  });
+
+  it('as áreas somam o apartamento inteiro', () => {
+    const total = SPOTS.reduce((sum, s) => sum + spotArea(s), 0);
+    expect(total).toBe(ZONES.reduce((sum, z) => sum + z.w * z.d, 0) - 4);
   });
 });

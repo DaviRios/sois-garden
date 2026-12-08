@@ -20,6 +20,7 @@ import {
   ZONES,
   headingVector,
   resolveMove,
+  spotAt,
   zoneAt,
   type Furniture,
   type Point,
@@ -163,7 +164,29 @@ interface Mats {
   outside: THREE.MeshBasicMaterial;
 }
 
-export function mountTour(root: HTMLElement): Cleanup {
+export type TourMode = 'orbit' | 'walk';
+
+export interface TourApi {
+  /** Planta 3D em corte (orbit) ou passeio em primeira pessoa (walk), opcionalmente num ambiente. */
+  setMode: (mode: TourMode, spotId?: string) => void;
+  /** Destaca um ambiente na planta 3D (null apaga). */
+  highlight: (spotId: string | null) => void;
+  destroy: Cleanup;
+}
+
+export interface TourOptions {
+  mode?: TourMode;
+  /** Avisado quando o modo muda (inclusive por um clique num ambiente da planta). */
+  onMode?: (mode: TourMode, spotId?: string) => void;
+  /** Avisado quando o ponteiro passa sobre um ambiente da planta. */
+  onHover?: (spotId: string | null) => void;
+}
+
+const ORBIT_TARGET = new THREE.Vector3(5, 0.6, 4);
+const DARK_BG = new THREE.Color('#1c2622');
+const WALK_BG = new THREE.Color('#9fbfae');
+
+export function mountTour(root: HTMLElement, options: TourOptions = {}): TourApi {
   const viewport = root.querySelector<HTMLElement>('[data-tour-viewport]')!;
   const canvas = root.querySelector<HTMLCanvasElement>('[data-tour-canvas]')!;
   const loading = root.querySelector<HTMLElement>('[data-tour-loading]');
@@ -179,7 +202,7 @@ export function mountTour(root: HTMLElement): Cleanup {
     if (loading) loading.hidden = true;
     if (fallback) fallback.hidden = false;
     canvas.hidden = true;
-    return () => {};
+    return { setMode: () => {}, highlight: () => {}, destroy: () => {} };
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -292,6 +315,10 @@ export function mountTour(root: HTMLElement): Cleanup {
   };
 
   const floorMeshes: THREE.Mesh[] = [];
+  /** Tetos, laje e pendentes: somem na planta 3D em corte. */
+  const roofParts: THREE.Object3D[] = [];
+  /** Base da maquete: só aparece na planta 3D. */
+  const orbitParts: THREE.Object3D[] = [];
 
   // Pisos e tetos por zona.
   for (const z of ZONES) {
@@ -314,11 +341,16 @@ export function mountTour(root: HTMLElement): Cleanup {
       ceil.castShadow = true;
       ceil.receiveShadow = true;
       scene.add(ceil);
+      roofParts.push(ceil);
     }
   }
   // Laje sobre o apartamento inteiro (bloqueia o sol de cima).
   const slab = mesh(geoBox(10.6, 0.25, 8.6), m.ceiling, 5, CEILING + 0.13, 4);
   scene.add(slab);
+  roofParts.push(slab);
+  const base = mesh(geoBox(10.6, 0.3, 8.6), m.ceiling, 5, -0.152, 4, false);
+  scene.add(base);
+  orbitParts.push(base);
   // Laje de piso vista de fora (borda da varanda).
   scene.add(mesh(geoBox(6.2, 0.25, 0.2), m.ceiling, 3, -0.125, -0.1, false));
 
@@ -367,6 +399,7 @@ export function mountTour(root: HTMLElement): Cleanup {
     const l = mesh(geoBox(len, CEILING - 2.15, WALL_T), x1 === x2 ? m.wall : m.frame, (x1 + x2) / 2, (CEILING + 2.15) / 2, (z1 + z2) / 2);
     l.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
     scene.add(l);
+    roofParts.push(l);
   }
 
   // Céu: cúpula com o degradê do horário escolhido no estudo solar.
@@ -714,7 +747,35 @@ export function mountTour(root: HTMLElement): Cleanup {
     return g;
   };
 
-  for (const it of FURNITURE) scene.add(build(it));
+  for (const it of FURNITURE) {
+    const g = build(it);
+    scene.add(g);
+    if (it.type === 'pendant') roofParts.push(g);
+  }
+
+  // Destaque dos ambientes na planta 3D.
+  const roomHighlights = new Map<string, THREE.Mesh>();
+  for (const s of SPOTS) {
+    const mat = track(new THREE.MeshBasicMaterial({ color: '#7fd1a6', transparent: true, opacity: 0, depthWrite: false }));
+    const plane = new THREE.Mesh(track(new THREE.PlaneGeometry(s.room.w - 0.08, s.room.d - 0.08)), mat);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(s.room.x + s.room.w / 2, 0.02, s.room.z + s.room.d / 2);
+    plane.renderOrder = 2;
+    plane.visible = false;
+    scene.add(plane);
+    roomHighlights.set(s.id, plane);
+  }
+  let highlighted: string | null = null;
+  const highlight = (id: string | null) => {
+    if (id === highlighted) return;
+    highlighted = id;
+    roomHighlights.forEach((plane, key) => {
+      const mat = plane.material as THREE.MeshBasicMaterial;
+      const to = key === id ? 0.5 : 0;
+      if (reduced) mat.opacity = to;
+      else gsap.to(mat, { opacity: to, duration: 0.3, ease: 'power2.out', overwrite: true });
+    });
+  };
 
   // ---------- Luzes ----------
   const hemi = new THREE.HemisphereLight('#e8f0ea', '#8a7a68', 0.8);
@@ -776,6 +837,9 @@ export function mountTour(root: HTMLElement): Cleanup {
     applyGlow();
   });
 
+  let mode: TourMode = options.mode ?? 'orbit';
+  let lastSky: { top: string; bottom: string } | null = null;
+
   // ---------- Sol ----------
   const unSun = onSun(({ position, intensity, night, sky }) => {
     const [x, y, z] = sunVector(position, 40);
@@ -786,7 +850,8 @@ export function mountTour(root: HTMLElement): Cleanup {
     hemi.intensity = 0.06 + day * 0.7;
     hemi.color.set(mixHex('#6f7f9a', '#e8f0ea', day));
     scene.environmentIntensity = 0.06 + day * 0.3;
-    paintSky(sky.top, sky.bottom);
+    lastSky = sky;
+    if (mode === 'walk') paintSky(sky.top, sky.bottom);
     m.outside.color.set(mixHex('#2a3633', '#f4f8f2', Math.max(0.15, day)));
     // Luminárias: quase apagadas de dia, acolhedoras à noite.
     lampLights.forEach((l) => (l.intensity = (l.userData.max as number) * (night > 0.05 ? 0.4 + night * 1.6 : 0.05)));
@@ -796,7 +861,7 @@ export function mountTour(root: HTMLElement): Cleanup {
     renderer.toneMappingExposure = 1.1;
   });
 
-  // ---------- Câmera e movimento ----------
+  // ---------- Câmera e modos ----------
   const start = SPOTS[0];
   const pos: Point = { x: start.x, z: start.z };
   let yaw = start.heading; // graus, 0 = norte
@@ -804,47 +869,109 @@ export function mountTour(root: HTMLElement): Cleanup {
   let walkTarget: Point | null = null;
   const keys = new Set<string>();
   const hold = { forward: 0, turn: 0 };
+  /** Câmera da planta 3D: ângulo em volta (0 = vista do norte, pela varanda), altura e distância. */
+  const orbit = { az: 20, el: 52, dist: 16 };
 
   const updateRoom = () => {
-    if (roomLabel) roomLabel.textContent = zoneAt(pos)?.label ?? '';
+    if (!roomLabel) return;
+    roomLabel.textContent = mode === 'walk' ? (zoneAt(pos)?.label ?? '') : 'Planta 3D';
   };
 
   const applyCamera = () => {
+    if (mode === 'orbit') {
+      const az = orbit.az * DEG;
+      const el = orbit.el * DEG;
+      camera.position.set(
+        ORBIT_TARGET.x + Math.sin(az) * Math.cos(el) * orbit.dist,
+        ORBIT_TARGET.y + Math.sin(el) * orbit.dist,
+        ORBIT_TARGET.z - Math.cos(az) * Math.cos(el) * orbit.dist,
+      );
+      camera.lookAt(ORBIT_TARGET);
+      return;
+    }
     camera.position.set(pos.x, EYE_HEIGHT, pos.z);
     camera.rotation.y = -yaw * DEG;
     camera.rotation.x = pitch * DEG;
+    camera.rotation.z = 0;
   };
-  applyCamera();
-  updateRoom();
 
-  const goToSpot = (id: string) => {
-    const spot = SPOTS.find((s) => s.id === id);
-    if (!spot) return;
-    walkTarget = null;
-    const jump = () => {
-      pos.x = spot.x;
-      pos.z = spot.z;
-      yaw = spot.heading;
-      pitch = spot.pitch ?? -4;
-      applyCamera();
-      updateRoom();
-    };
-    if (reduced || !fader) return jump();
+  /** Liga as partes de cada modo: sem teto e com fundo escuro na planta; céu e vista no passeio. */
+  const applyMode = () => {
+    const cut = mode === 'orbit';
+    roofParts.forEach((o) => (o.visible = !cut));
+    roomHighlights.forEach((p) => (p.visible = cut));
+    orbitParts.forEach((o) => (o.visible = cut));
+    outside.visible = skyDome.visible = !cut;
+    scene.background = cut ? DARK_BG : WALK_BG;
+    if (!cut && lastSky) paintSky(lastSky.top, lastSky.bottom);
+    root.dataset.tourMode = mode;
+    canvas.style.cursor = '';
+    resize();
+    applyCamera();
+    updateRoom();
+  };
+
+  const jumpTo = (spot: (typeof SPOTS)[number]) => {
+    pos.x = spot.x;
+    pos.z = spot.z;
+    yaw = spot.heading;
+    pitch = spot.pitch ?? -4;
+  };
+
+  const transition = (change: () => void) => {
+    if (reduced || !fader) {
+      change();
+      return;
+    }
     gsap
       .timeline()
       .to(fader, { opacity: 1, duration: 0.25, ease: 'power2.in' })
-      .add(jump)
+      .add(change)
       .to(fader, { opacity: 0, duration: 0.45, ease: 'power2.out' });
+  };
+
+  const setMode = (next: TourMode, spotId?: string) => {
+    const spot = spotId ? SPOTS.find((s) => s.id === spotId) : undefined;
+    walkTarget = null;
+    keys.clear();
+    transition(() => {
+      mode = next;
+      if (spot) jumpTo(spot);
+      if (next === 'walk') highlight(null);
+      applyMode();
+    });
+    options.onMode?.(next, spot?.id);
   };
 
   // Arrastar para olhar; clique curto no piso para andar até lá.
   const raycaster = new THREE.Raycaster();
+  const pickSpot = (e: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    return raycaster.intersectObjects(floorMeshes, false)[0];
+  };
+  let hoverSpot: string | null = null;
+  const setHover = (id: string | null) => {
+    if (id === hoverSpot) return;
+    hoverSpot = id;
+    highlight(id);
+    canvas.style.cursor = id ? 'pointer' : '';
+    options.onHover?.(id);
+  };
   let drag: { x: number; y: number; moved: boolean; id: number } | null = null;
   const onDown = (e: PointerEvent) => {
     drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
   };
   const onMove = (e: PointerEvent) => {
-    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag || e.pointerId !== drag.id) {
+      // Planta 3D: passar o mouse sobre um ambiente o destaca.
+      if (mode === 'orbit' && e.pointerType === 'mouse' && !drag) {
+        const hit = pickSpot(e);
+        setHover(hit ? (spotAt({ x: hit.point.x, z: hit.point.z })?.id ?? null) : null);
+      }
+      return;
+    }
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 4) {
@@ -852,11 +979,19 @@ export function mountTour(root: HTMLElement): Cleanup {
       canvas.setPointerCapture(e.pointerId);
     }
     if (!drag.moved) return;
-    yaw -= dx * 0.22;
-    if (e.pointerType === 'mouse') pitch = Math.max(-40, Math.min(35, pitch + dy * 0.18));
+    if (mode === 'orbit') {
+      orbit.az -= dx * 0.3;
+      if (e.pointerType === 'mouse') orbit.el = Math.max(28, Math.min(82, orbit.el + dy * 0.25));
+    } else {
+      yaw -= dx * 0.22;
+      if (e.pointerType === 'mouse') pitch = Math.max(-40, Math.min(35, pitch + dy * 0.18));
+    }
     drag.x = e.clientX;
     drag.y = e.clientY;
     walkTarget = null;
+  };
+  const onLeave = () => {
+    if (mode === 'orbit') setHover(null);
   };
   const onUp = (e: PointerEvent) => {
     if (!drag) return;
@@ -864,17 +999,25 @@ export function mountTour(root: HTMLElement): Cleanup {
     drag = null;
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
     if (!wasClick) return;
-    const rect = canvas.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
-    const hit = raycaster.intersectObjects(floorMeshes, false)[0];
-    if (hit && hit.distance < 12) walkTarget = { x: hit.point.x, z: hit.point.z };
+    const hit = pickSpot(e);
+    if (!hit) return;
+    if (mode === 'orbit') {
+      // Clique num ambiente da planta: entra nele em primeira pessoa.
+      const spot = spotAt({ x: hit.point.x, z: hit.point.z });
+      if (spot) {
+        setHover(null);
+        setMode('walk', spot.id);
+      }
+      return;
+    }
+    if (hit.distance < 12) walkTarget = { x: hit.point.x, z: hit.point.z };
   };
   const onCancel = () => (drag = null);
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
+  canvas.addEventListener('pointerleave', onLeave);
 
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   const onKeyDown = (e: KeyboardEvent) => {
@@ -912,10 +1055,6 @@ export function mountTour(root: HTMLElement): Cleanup {
     };
   });
 
-  const spotButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tour-spot]'));
-  const onSpot = (e: Event) => goToSpot((e.currentTarget as HTMLElement).dataset.tourSpot!);
-  spotButtons.forEach((b) => b.addEventListener('click', onSpot));
-
   const fullBtn = root.querySelector<HTMLButtonElement>('[data-tour-fullscreen]');
   const onFull = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -951,6 +1090,15 @@ export function mountTour(root: HTMLElement): Cleanup {
     if (keys.has('KeyD')) strafe += 1;
     if (keys.has('ArrowLeft')) turn -= 1;
     if (keys.has('ArrowRight')) turn += 1;
+
+    if (mode === 'orbit') {
+      orbit.az += (turn + strafe) * TURN_SPEED * dt;
+      orbit.el = Math.max(28, Math.min(82, orbit.el + forward * 40 * dt));
+      applyCamera();
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
+      return;
+    }
 
     yaw += turn * TURN_SPEED * dt;
 
@@ -993,16 +1141,23 @@ export function mountTour(root: HTMLElement): Cleanup {
     else renderer.render(scene, camera);
   };
 
-  const resize = () => {
+  function resize() {
     const { clientWidth: w, clientHeight: h } = viewport;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(renderer.getPixelRatio());
     composer?.setSize(w, h);
     camera.aspect = w / h;
-    camera.fov = w < 600 ? 78 : 68;
+    if (mode === 'orbit') {
+      camera.fov = 40;
+      // Enquadra o apartamento inteiro (cerca de 11 m) em telas largas ou estreitas.
+      orbit.dist = camera.aspect < 1 ? 12 + 7 / camera.aspect : 15;
+    } else {
+      camera.fov = w < 600 ? 78 : 68;
+    }
     camera.updateProjectionMatrix();
-  };
+    applyCamera();
+  }
   const ro = new ResizeObserver(resize);
   ro.observe(viewport);
   resize();
@@ -1012,10 +1167,11 @@ export function mountTour(root: HTMLElement): Cleanup {
     renderer.setAnimationLoop(entry.isIntersecting ? frame : null);
   });
   io.observe(viewport);
+  applyMode();
   frame();
   if (loading) loading.hidden = true;
 
-  return () => {
+  const destroy = () => {
     io.disconnect();
     ro.disconnect();
     unSun();
@@ -1025,11 +1181,11 @@ export function mountTour(root: HTMLElement): Cleanup {
     canvas.removeEventListener('pointermove', onMove);
     canvas.removeEventListener('pointerup', onUp);
     canvas.removeEventListener('pointercancel', onCancel);
+    canvas.removeEventListener('pointerleave', onLeave);
     canvas.removeEventListener('keydown', onKeyDown);
     canvas.removeEventListener('keyup', onKeyUp);
     canvas.removeEventListener('blur', onBlur);
     padHandlers.forEach((off) => off());
-    spotButtons.forEach((b) => b.removeEventListener('click', onSpot));
     fullBtn?.removeEventListener('click', onFull);
     Object.values(m).forEach((mat) => gsap.killTweensOf((mat as THREE.MeshStandardMaterial).color));
     disposed = true;
@@ -1052,4 +1208,6 @@ export function mountTour(root: HTMLElement): Cleanup {
     pmrem.dispose();
     renderer.dispose();
   };
+
+  return { setMode, highlight, destroy };
 }

@@ -47,6 +47,11 @@ export const PHOTOS = {
     page: 'nAQmBTv6JWo',
     alt: 'Varanda com poltrona e guarda-corpo de madeira, com vista para um gramado arborizado e para a cidade',
   },
+  tower: {
+    file: '1565363887715-8884629e09ee',
+    page: 'PL7K02i4s9g',
+    alt: 'Torre residencial branca de dez andares com varandas, céu azul e árvores na base',
+  },
   living: {
     file: '1721932423849-e9033192b190',
     page: '7pvC_d2iXSE',
